@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Application entry point.  Owns the single settings repository and a scope
@@ -23,9 +24,12 @@ class MsMediaApp : Application() {
         super.onCreate()
         settings = SettingsRepository(this, applicationScope)
         applicationScope.launch {
-            // Warm the translation cache off the first frame.
+            // Warm the translation cache off the UI thread: the first load reads
+            // and parses assets/i18n/<language>.json.
             try {
-                com.msmedia.player.i18n.I18n.load(this@MsMediaApp, settings.value.language)
+                withContext(Dispatchers.IO) {
+                    com.msmedia.player.i18n.I18n.load(this@MsMediaApp, settings.value.language)
+                }
             } catch (_: Throwable) {
             }
         }

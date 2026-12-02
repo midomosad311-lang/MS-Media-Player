@@ -37,12 +37,6 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("${System.getProperty("user.home")}/.android/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
         create("release") {
             val storeFilePath = signingProp("msmp.signing.storeFile", "MSMP_SIGNING_STORE_FILE")
                 ?: "release.keystore"
