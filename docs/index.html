@@ -112,7 +112,7 @@
     border: 1px solid rgba(147, 197, 253, .25); margin-bottom: 14px;
   }
   .ico svg { width: 22px; height: 22px; fill: none; stroke: #bfdbfe; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .download { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .download { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .dl-card { background: linear-gradient(160deg, rgba(37, 99, 235, .16), rgba(17, 24, 39, .9)); }
   .dl-card .size { color: #93c5fd; font-weight: 700; }
   .dl-card .btn { width: 100%; margin-top: 18px; }
@@ -191,15 +191,16 @@
   <div id="ar" lang="ar" dir="rtl">
     <div class="wrap hero" id="top">
       <div>
-        <span class="badge">الإصدار 1.0.0 — متاح الآن</span>
+        <span class="badge">Windows 1.0.0 &amp; Android 4.0 — متاح الآن</span>
         <h1>مشغّل وسائط <span class="grad">احترافي</span><br>متاح للجميع</h1>
-        <p class="lead">مشغّل وسائط مجاني لنظام Windows، مبني بـ Python وPySide6 ومحرّك VLC، بدعم كامل لقارئات الشاشة، وتنقّل كامل بلوحة المفاتيح، وستّ لغات منها العربية. لا يحتاج Python ولا تثبيت VLC.</p>
+        <p class="lead">مشغّل وسائط مجاني لنظامي Windows وAndroid، بدعم كامل لقارئات الشاشة (NVDA وJAWS وNarrator على ويندوز وGoogle TalkBack على أندرويد)، وواجهة عربية كاملة RTL.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">تحميل المثبّت</a>
-          <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe">النسخة المحمولة</a>
+          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk">تحميل نسخة Android 4.0</a>
+          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">تحميل مثبّت Windows</a>
+          <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe">النسخة المحمولة (Windows)</a>
           <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player">المستودع على GitHub</a>
         </div>
-        <p class="meta">Windows 10/11 (64-bit) • لا يحتاج صلاحيات مدير • المثبّت بحجم ‎≈ 156 م.ب</p>
+        <p class="meta">Android 7.0+ (APK بحجم 4.47 م.ب) • Windows 10/11 64-bit (المثبّت ≈ 156 م.ب دون صلاحيات مدير)</p>
       </div>
       <div class="hero-art">
         <div class="glow" aria-hidden="true"></div>
@@ -258,14 +259,21 @@
         <p class="sub">اختر المثبّت للحصول على اختصار سطح المكتب وإلغاء تثبيت كامل، أو النسخة المحمولة للتشغيل الفوري.</p>
         <div class="download">
           <article class="card dl-card">
-            <span class="tag">موصى به</span>
+            <span class="tag">Android 4.0 — موصى به</span>
+            <h3 style="margin-top:12px">تطبيق أندرويد (APK موقّع)</h3>
+            <p>مبني بـ Kotlin وJetpack Compose وMedia3 بسبع لغات ودعم شامل لـ Google TalkBack لنظام Android 7.0 فأحدث.</p>
+            <p class="size">M.S.Media.Player.4.0.Release.apk — 4.47 م.ب</p>
+            <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk">تحميل للأندرويد</a>
+          </article>
+          <article class="card dl-card">
+            <span class="tag">Windows — موصى به</span>
             <h3 style="margin-top:12px">المثبّت متعدّد اللغات</h3>
             <p>يعرض اتفاقية الترخيص، ويسمح باختيار مجلد التثبيت، وينشئ اختصارًا على سطح المكتب.</p>
             <p class="size">MSMediaPlayer_Setup_1.0.0.exe — ‎≈ 156 م.ب</p>
             <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">تحميل المثبّت</a>
           </article>
           <article class="card dl-card">
-            <span class="tag">بدون تثبيت</span>
+            <span class="tag">Windows — بدون تثبيت</span>
             <h3 style="margin-top:12px">النسخة المحمولة</h3>
             <p>ملف تنفيذي واحد يعمل مباشرة، دون صلاحيات مدير أو تثبيت أي مكوّن.</p>
             <p class="size">MSMediaPlayer.exe — ‎≈ 157 م.ب</p>
@@ -273,9 +281,11 @@
           </article>
         </div>
         <div class="checksum">
-          <p class="label">بصمة SHA-256 للمثبّت:</p>
+          <p class="label">بصمة SHA-256 لنسخة Android 4.0 (APK):</p>
+          <code>9ee6016a32f66120473f6460f53bc0131eadddecad7f9f8db6d533f3b7a37b4f</code>
+          <p class="label">بصمة SHA-256 لمثبّت Windows:</p>
           <code>AEB789C385153EF4D0A389D1DEDAB38557718D3D9C78D1CB69096D529B34094E</code>
-          <p class="label">بصمة SHA-256 للنسخة المحمولة:</p>
+          <p class="label">بصمة SHA-256 للنسخة المحمولة (Windows):</p>
           <code>13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F</code>
         </div>
       </div>
@@ -331,15 +341,16 @@
   <div id="en" lang="en" dir="ltr" hidden>
     <div class="wrap hero" id="top-en">
       <div>
-        <span class="badge">Version 1.0.0 — available now</span>
+        <span class="badge">Windows 1.0.0 &amp; Android 4.0 — available now</span>
         <h1>A <span class="grad">professional</span> media player<br>for everyone</h1>
-        <p class="lead">A free Windows media player built with Python, PySide6 and the VLC engine, with full screen-reader support, complete keyboard navigation and six languages including Arabic. No Python or VLC installation required.</p>
+        <p class="lead">A free, fully accessible media player for Windows and Android — supporting NVDA, JAWS and Narrator on Windows, and Google TalkBack on Android, with full Arabic RTL support.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">Download installer</a>
-          <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe">Portable version</a>
+          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk">Download Android 4.0</a>
+          <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">Windows installer</a>
+          <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe">Windows portable</a>
           <a class="btn btn-ghost" href="https://github.com/midomosad311-lang/MS-Media-Player">View on GitHub</a>
         </div>
-        <p class="meta">Windows 10/11 (64-bit) • No admin rights required • Installer ≈ 156 MB</p>
+        <p class="meta">Android 7.0+ (4.47 MB APK) • Windows 10/11 64-bit (Installer ≈ 156 MB, no admin rights)</p>
       </div>
       <div class="hero-art">
         <div class="glow" aria-hidden="true"></div>
@@ -398,14 +409,21 @@
         <p class="sub">Choose the installer for a desktop shortcut and a full uninstaller, or the portable build for instant playback.</p>
         <div class="download">
           <article class="card dl-card">
-            <span class="tag">Recommended</span>
+            <span class="tag">Android 4.0 — Recommended</span>
+            <h3 style="margin-top:12px">Android app (Signed APK)</h3>
+            <p>Native Kotlin, Jetpack Compose &amp; Media3 player with 7 languages and comprehensive Google TalkBack support (Android 7.0+).</p>
+            <p class="size">M.S.Media.Player.4.0.Release.apk — 4.47 MB</p>
+            <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk">Download Android APK</a>
+          </article>
+          <article class="card dl-card">
+            <span class="tag">Windows — Recommended</span>
             <h3 style="margin-top:12px">Multilingual installer</h3>
             <p>Shows the licence agreement, lets you choose the install folder and creates a desktop shortcut.</p>
             <p class="size">MSMediaPlayer_Setup_1.0.0.exe — ≈ 156 MB</p>
             <a class="btn btn-primary" href="https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe">Download installer</a>
           </article>
           <article class="card dl-card">
-            <span class="tag">No install</span>
+            <span class="tag">Windows — No install</span>
             <h3 style="margin-top:12px">Portable build</h3>
             <p>A single executable that runs directly, with no admin rights or extra components.</p>
             <p class="size">MSMediaPlayer.exe — ≈ 157 MB</p>
@@ -413,9 +431,11 @@
           </article>
         </div>
         <div class="checksum">
-          <p class="label">Installer SHA-256:</p>
+          <p class="label">Android 4.0 APK SHA-256:</p>
+          <code>9ee6016a32f66120473f6460f53bc0131eadddecad7f9f8db6d533f3b7a37b4f</code>
+          <p class="label">Windows Installer SHA-256:</p>
           <code>AEB789C385153EF4D0A389D1DEDAB38557718D3D9C78D1CB69096D529B34094E</code>
-          <p class="label">Portable SHA-256:</p>
+          <p class="label">Windows Portable SHA-256:</p>
           <code>13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F</code>
         </div>
       </div>

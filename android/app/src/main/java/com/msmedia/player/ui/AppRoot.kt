@@ -1,0 +1,298 @@
+package com.msmedia.player.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.msmedia.player.data.AppSettings
+import com.msmedia.player.i18n.LocalStrings
+import com.msmedia.player.i18n.Strings
+import com.msmedia.player.playback.PlayerViewModel
+import com.msmedia.player.ui.components.MiniPlayer
+import com.msmedia.player.ui.components.RestoreDialog
+import com.msmedia.player.ui.components.accessibleActionSemantics
+import com.msmedia.player.ui.components.hapticClick
+import com.msmedia.player.ui.components.str
+import com.msmedia.player.ui.screens.AboutScreen
+import com.msmedia.player.ui.screens.HistoryScreen
+import com.msmedia.player.ui.screens.HomeScreen
+import com.msmedia.player.ui.screens.PlayerScreen
+import com.msmedia.player.ui.screens.PlaylistsScreen
+import com.msmedia.player.ui.screens.SearchScreen
+import com.msmedia.player.ui.screens.SettingsScreen
+import com.msmedia.player.ui.theme.MSMediaTheme
+import com.msmedia.player.util.TimeFormat
+
+@Composable
+fun AppRoot(
+    vm: PlayerViewModel,
+    settings: AppSettings,
+    strings: Strings,
+    actions: AppActions,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit,
+    onNavigateBack: () -> Unit,
+    fullscreen: Boolean,
+    pipMode: Boolean
+) {
+    MSMediaTheme(settings.theme) {
+        CompositionLocalProvider(
+            LocalStrings provides strings,
+            LocalAppSettings provides settings,
+            LocalAppActions provides actions,
+            LocalLayoutDirection provides if (strings.isRtl) {
+                LayoutDirection.Rtl
+            } else {
+                LayoutDirection.Ltr
+            }
+        ) {
+            val state by vm.state.collectAsStateWithLifecycle()
+            val message by vm.message.collectAsStateWithLifecycle()
+            val resumePrompt by vm.resumePrompt.collectAsStateWithLifecycle()
+            val restorePrompt by vm.restorePrompt.collectAsStateWithLifecycle()
+            val snackbarHostState = remember { SnackbarHostState() }
+            val stateHolder = rememberSaveableStateHolder()
+            val rootView = LocalView.current
+
+            val showMainNav = !fullscreen && selectedTab == Tabs.HOME
+            val showMiniPlayer = !fullscreen && state.hasMedia && (
+                selectedTab == Tabs.HOME ||
+                    selectedTab == Tabs.PLAYLISTS ||
+                    selectedTab == Tabs.HISTORY ||
+                    selectedTab == Tabs.SEARCH
+                )
+
+            LaunchedEffect(message?.id) {
+                val current = message ?: return@LaunchedEffect
+                val text = strings.t(current.key, *current.args.toTypedArray())
+                rootView.announceForAccessibility(text)
+                snackbarHostState.showSnackbar(
+                    message = text,
+                    duration = if (current.isError) SnackbarDuration.Long else SnackbarDuration.Short
+                )
+                vm.consumeMessage()
+            }
+
+            if (pipMode) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                ) {
+                    PlayerScreen(
+                        vm = vm,
+                        state = state,
+                        innerPadding = PaddingValues(0.dp),
+                        fullscreen = true,
+                        pipMode = true
+                    )
+                }
+                return@CompositionLocalProvider
+            }
+
+            BackHandler(enabled = fullscreen) { actions.setFullscreen(false) }
+            BackHandler(enabled = !fullscreen && selectedTab != Tabs.HOME) {
+                onNavigateBack()
+            }
+            LaunchedEffect(selectedTab, fullscreen) {
+                if (selectedTab != Tabs.PLAYER && fullscreen) actions.setFullscreen(false)
+            }
+
+            val view = LocalView.current
+            SideEffect {
+                view.keepScreenOn = settings.keepScreenOn && state.isPlaying
+            }
+
+            Scaffold(
+                snackbarHost = {
+                    if (!fullscreen) SnackbarHost(snackbarHostState)
+                },
+                bottomBar = {
+                    if (showMiniPlayer || showMainNav) {
+                        Column {
+                            if (showMiniPlayer) {
+                                MiniPlayer(
+                                    state = state,
+                                    onOpen = { onTabSelected(Tabs.PLAYER) },
+                                    onPlayPause = { vm.togglePlayPause() },
+                                    onNext = { vm.next() },
+                                    onStop = { vm.stop() }
+                                )
+                            }
+                            if (showMainNav) {
+                                AppBottomBar(
+                                    selectedTab = selectedTab,
+                                    onTabSelected = onTabSelected
+                                )
+                            }
+                        }
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.background
+            ) { padding ->
+                Box(Modifier.fillMaxSize()) {
+                    stateHolder.SaveableStateProvider(key = selectedTab) {
+                        when (selectedTab) {
+                            Tabs.HOME -> HomeScreen(vm = vm, state = state, innerPadding = padding)
+                            Tabs.PLAYER -> PlayerScreen(
+                                vm = vm,
+                                state = state,
+                                innerPadding = padding,
+                                fullscreen = fullscreen,
+                                pipMode = false
+                            )
+                            Tabs.PLAYLISTS -> PlaylistsScreen(
+                                vm = vm,
+                                state = state,
+                                innerPadding = padding
+                            )
+                            Tabs.SETTINGS -> SettingsScreen(vm = vm, innerPadding = padding)
+                            Tabs.ABOUT -> AboutScreen(
+                                innerPadding = padding,
+                                onBack = onNavigateBack
+                            )
+                            Tabs.SEARCH -> SearchScreen(
+                                vm = vm,
+                                state = state,
+                                innerPadding = padding
+                            )
+                            Tabs.HISTORY -> HistoryScreen(
+                                vm = vm,
+                                innerPadding = padding
+                            )
+                        }
+                    }
+                }
+            }
+
+            val restore = restorePrompt
+            if (restore != null) {
+                RestoreDialog(
+                    info = restore,
+                    onDismiss = { vm.dismissRestore() },
+                    onApply = { vm.applyRestore(it) }
+                )
+            }
+
+            val prompt = resumePrompt
+            if (prompt != null) {
+                AlertDialog(
+                    onDismissRequest = {
+                        vm.startPendingFromBeginning()
+                        onTabSelected(Tabs.PLAYER)
+                    },
+                    title = { Text(str("resume_prompt_title")) },
+                    text = {
+                        Text(
+                            str(
+                                "resume_prompt_message",
+                                TimeFormat.formatTime(prompt.positionMs)
+                            )
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                vm.resumePending()
+                                onTabSelected(Tabs.PLAYER)
+                            }
+                        ) {
+                            Text(
+                                str(
+                                    "resume_from_position",
+                                    TimeFormat.formatTime(prompt.positionMs)
+                                )
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                vm.startPendingFromBeginning()
+                                onTabSelected(Tabs.PLAYER)
+                            }
+                        ) {
+                            Text(str("start_from_beginning"))
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+private data class TabItem(val index: Int, val label: String, val icon: ImageVector)
+
+@Composable
+private fun AppBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+    val items = listOf(
+        TabItem(Tabs.HOME, str("nav_home"), Icons.Default.Home),
+        TabItem(Tabs.PLAYER, str("nav_player"), Icons.Default.PlayArrow),
+        TabItem(Tabs.PLAYLISTS, str("nav_playlists"), Icons.AutoMirrored.Filled.List),
+        TabItem(Tabs.SETTINGS, str("nav_settings"), Icons.Default.Settings)
+    )
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        items.forEach { item ->
+            val selectTab = hapticClick { onTabSelected(item.index) }
+            NavigationBarItem(
+                selected = selectedTab == item.index,
+                onClick = selectTab,
+                modifier = Modifier.accessibleActionSemantics(
+                    label = item.label,
+                    action = selectTab,
+                    role = Role.Tab,
+                    selected = selectedTab == item.index
+                ),
+                icon = {
+                    Icon(
+                        item.icon,
+                        contentDescription = null
+                    )
+                },
+                label = {
+                    Text(
+                        item.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
+    }
+}

@@ -1,34 +1,39 @@
 # MS Media Player
 
-**مشغّل وسائط احترافي لنظام Windows — متاح بالكامل لذوي الاحتياجات الخاصة.**
+**مشغّل وسائط احترافي لنظامي Windows وAndroid — متاح بالكامل لذوي الاحتياجات الخاصة والمبصرين على حدّ سواء.**
 
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest)
-[![Latest release](https://img.shields.io/github/v/release/midomosad311-lang/MS-Media-Player?label=latest)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64%20(v1.0.0)-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/v1.0.0)
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20(v4.0)-3DDC84?logo=android&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 
-> مشغّل وسائط مجاني ومستقل لنظام Windows، مبني بـ **Python + PySide6 + محرّك VLC**، مع دعم كامل لقارئات الشاشة (NVDA / JAWS / Narrator)، وتنقّل كامل بلوحة المفاتيح، وواجهة بستّ لغات منها **العربية** باتجاه RTL. لا يحتاج Python ولا تثبيت VLC — المحرّك محزوم داخل البرنامج.
+> يتوفر المشروع بإصدارين أصيلين مستقلين:
+> - **نسخة Android (`M S Media Player 4.0`):** مبنية بـ **Kotlin + Jetpack Compose + Media3 (ExoPlayer)** في مجلد [`android/`](android/)، بسبع لغات ودعم متكامل لقارئ الشاشة **Google TalkBack** والواجهة العربية RTL.
+> - **نسخة Windows (`MS Media Player 1.0.0`):** مبنية بـ **Python + PySide6 + محرّك VLC** في مجلد [`src/`](src/)، بستّ لغات ودعم كامل لـ **NVDA / JAWS / Narrator** وتنقّل كامل بلوحة المفاتيح دون الحاجة إلى Python أو تثبيت VLC.
 
 ---
 
-## التحميل
+## التحميل المباشر
 
-| النسخة | الملف | الحجم |
-|---|---|---|
-| **المثبّت (موصى به)** | [`MSMediaPlayer_Setup_1.0.0.exe`](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe) | ‎≈ 156 م.ب |
-| **النسخة المحمولة** | [`MSMediaPlayer.exe`](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe) | ‎≈ 157 م.ب |
+| المنصة / النسخة | الملف | الحجم | الرابط |
+|---|---|---|---|
+| **Android 4.0 (APK موقّع — موصى به)** | `M S Media Player 4.0 Release.apk` | `4.47` م.ب | [تحميل للأندرويد (v4.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk) · [صفحة الإصدار](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0) |
+| **Windows — المثبّت (موصى به)** | `MSMediaPlayer_Setup_1.0.0.exe` | ‎≈ `156.3` م.ب | [تحميل المثبّت (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe) |
+| **Windows — النسخة المحمولة** | `MSMediaPlayer.exe` | ‎≈ `156.6` م.ب | [تحميل المحمولة (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe) |
 
-- **النظام المطلوب:** Windows 10 أو 11 (64-bit).
-- **لا يحتاج:** Python، ولا VLC، ولا أي مكتبات خارجية.
-- المثبّت يدعم ستّ لغات، ويعرض اتفاقية الترخيص، وينشئ اختصارًا على سطح المكتب، ويتضمّن مُلغِي تثبيت كاملًا.
+- **متطلبات Android:** نظام Android 7.0 (API 24) أو أحدث (مستهدف حتى Android 16 / API 36). راجع [`android/INSTALL_AR.md`](android/INSTALL_AR.md) و[`android/CHANGELOG.md`](android/CHANGELOG.md).
+- **متطلبات Windows:** نظام Windows 10 أو 11 (64-bit)؛ لا يحتاج Python ولا VLC ولا صلاحيات مدير، والمثبّت يدعم ستّ لغات واتفاقية ترخيص متاحة لقارئات الشاشة ومُلغِي تثبيت كاملاً.
 
 ### التحقق من سلامة الملفات (SHA-256)
 
-```
-MSMediaPlayer.exe
-13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F
+```text
+M S Media Player 4.0 Release.apk (Android)
+9ee6016a32f66120473f6460f53bc0131eadddecad7f9f8db6d533f3b7a37b4f
 
-MSMediaPlayer_Setup_1.0.0.exe
+MSMediaPlayer_Setup_1.0.0.exe (Windows)
 AEB789C385153EF4D0A389D1DEDAB38557718D3D9C78D1CB69096D529B34094E
+
+MSMediaPlayer.exe (Windows)
+13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F
 ```
 
 ---
@@ -168,32 +173,49 @@ tools/                      # أدوات توليد الأيقونة والتر�
 
 ---
 
+## تطبيق أندرويد — M S Media Player 4.0
+
+يتوفر إصدار أصيل لنظام **Android** (API 24+ حتى Android 16) في مجلد [`android/`](android/) مبني بـ **Kotlin + Jetpack Compose + Media3 (ExoPlayer)** بسبع لغات (`563` مفتاحاً) ودعم كامل لقارئ الشاشة **Google TalkBack** والواجهة العربية RTL.
+
+- **تحميل ملف التثبيت (APK موقّع — `4.47` م.ب):** [M S Media Player 4.0 Release.apk](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk)
+- **صفحة إصدار أندرويد على GitHub:** [M S Media Player 4.0 (Android)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0)
+- **دليل التثبيت والاستخدام الكامل:** [`android/INSTALL_AR.md`](android/INSTALL_AR.md)
+- **سجل التغييرات للإصدار 4.0:** [`android/CHANGELOG.md`](android/CHANGELOG.md)
+
+---
+
 # English
 
-**MS Media Player** is a professional, fully accessible media player for Windows, built with **Python, PySide6 and the VLC engine**. It ships with a complete VLC runtime, so neither Python nor VLC needs to be installed.
+**MS Media Player** is a professional, fully accessible media player available natively for **Android (v4.0)** and **Windows (v1.0.0)**.
 
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest)
-[![Latest release](https://img.shields.io/github/v/release/midomosad311-lang/MS-Media-Player?label=latest)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64%20(v1.0.0)-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/v1.0.0)
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20(v4.0)-3DDC84?logo=android&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0)
+
+- **Android (`android/`):** Native **Kotlin + Jetpack Compose + Media3 (ExoPlayer)** app with 7 languages, full Arabic RTL, and deep **Google TalkBack** accessibility.
+- **Windows (`src/`):** Standalone **Python + PySide6 + bundled VLC** desktop app with 6 languages and full **NVDA / JAWS / Narrator** accessibility — no Python or VLC installation required.
 
 ## Download
 
-| Edition | File | Size |
-|---|---|---|
-| **Installer (recommended)** | [`MSMediaPlayer_Setup_1.0.0.exe`](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe) | ≈ 156 MB |
-| **Portable** | [`MSMediaPlayer.exe`](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe) | ≈ 157 MB |
+| Platform / Edition | File | Size | Link |
+|---|---|---|---|
+| **Android 4.0 (Signed APK — recommended)** | `M S Media Player 4.0 Release.apk` | `4.47` MB | [Download Android APK (v4.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk) · [Release Page](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0) |
+| **Windows — Installer (recommended)** | `MSMediaPlayer_Setup_1.0.0.exe` | ≈ `156.3` MB | [Download Installer (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe) |
+| **Windows — Portable** | `MSMediaPlayer.exe` | ≈ `156.6` MB | [Download Portable (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe) |
 
-- **Requires:** Windows 10 or 11 (64-bit).
-- **Does not require:** Python, VLC, or any external runtime.
-- The installer is multilingual, shows the licence agreement, creates a desktop shortcut, and includes a full uninstaller.
+- **Android requires:** Android 7.0+ (API 24, targeting Android 16 / API 36).
+- **Windows requires:** Windows 10 or 11 (64-bit) — no Python, VLC, or admin privileges required.
 
 ### SHA-256 checksums
 
-```
-MSMediaPlayer.exe
-13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F
+```text
+M S Media Player 4.0 Release.apk (Android)
+9ee6016a32f66120473f6460f53bc0131eadddecad7f9f8db6d533f3b7a37b4f
 
-MSMediaPlayer_Setup_1.0.0.exe
+MSMediaPlayer_Setup_1.0.0.exe (Windows)
 AEB789C385153EF4D0A389D1DEDAB38557718D3D9C78D1CB69096D529B34094E
+
+MSMediaPlayer.exe (Windows)
+13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F
 ```
 
 ## Features
@@ -295,6 +317,15 @@ packaging/                  # PyInstaller + Inno Setup + installer tests
 resources/                  # Icons and translation catalogues
 tools/                      # Icon, translation and EULA generators
 ```
+
+## Android App — M S Media Player 4.0
+
+A native **Android** edition (API 24+ targeting Android 16) built with **Kotlin, Jetpack Compose, and Media3 (ExoPlayer)** is included in [`android/`](android/), featuring 7 languages (`563` keys), full Arabic RTL support, and comprehensive **Google TalkBack** accessibility.
+
+- **Direct Signed APK Download (`4.47` MB):** [M S Media Player 4.0 Release.apk](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk)
+- **GitHub Release Page:** [M S Media Player 4.0 (Android)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0)
+- **Install & Usage Guide (Arabic):** [`android/INSTALL_AR.md`](android/INSTALL_AR.md)
+- **Version 4.0 Changelog:** [`android/CHANGELOG.md`](android/CHANGELOG.md)
 
 ## Licence & support
 

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">M S Media Player</string>
+    <string name="notification_channel_name">Riproduzione</string>
+    <string name="notification_channel_description">Controlli di riproduzione multimediale</string>
+</resources>
