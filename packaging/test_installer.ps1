@@ -37,7 +37,7 @@ Write-Host "Installed EULA.txt  : $(Test-Path $eula)"
 
 $desktop = [Environment]::GetFolderPath('Desktop')
 $shortcuts = @(Get-ChildItem -Path $desktop -Filter '*.lnk' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -like '*Media Player*' }
+    Where-Object { $_.Name -like '*Media Player*' })
 Write-Host "Desktop shortcut    : $($shortcuts.Count) found"
 $shortcuts | ForEach-Object { Write-Host "    $($_.Name)" }
 

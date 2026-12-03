@@ -184,7 +184,10 @@ class ControlPanel(QWidget):
 
         # Speed
         self.speed_combo = QComboBox()
-        self.speed_combo.addItems(["0.25x", "0.50x", "0.75x", "1.0x", "1.5x", "2.0x", "2.5x", "3.0x", "3.5x", "4.0x"])
+        self.speed_combo.addItems([
+            "0.25x", "0.5x", "0.75x", "1.0x", "1.25x",
+            "1.5x", "1.75x", "2.0x", "2.5x", "3.0x", "3.5x", "4.0x"
+        ])
         self.speed_combo.setCurrentText("1.0x")
         self.speed_combo.setFixedWidth(80)
         self.speed_combo.setToolTip(self.tr("Playback Speed"))
@@ -790,7 +793,18 @@ class ControlPanel(QWidget):
             return
         try:
             self.speed_combo.blockSignals(True)
-            self.speed_combo.setCurrentText(f"{speed}x")
+            matched = False
+            for idx in range(self.speed_combo.count()):
+                item_text = self.speed_combo.itemText(idx).replace("x", "").strip()
+                try:
+                    if abs(float(item_text) - float(speed)) < 0.01:
+                        self.speed_combo.setCurrentIndex(idx)
+                        matched = True
+                        break
+                except ValueError:
+                    continue
+            if not matched:
+                self.speed_combo.setCurrentText(f"{speed}x")
             self.speed_combo.blockSignals(False)
         except Exception as e:
             print(f"Error in update_speed: {e}")
@@ -811,6 +825,7 @@ class ControlPanel(QWidget):
         self.shuffle_btn.setToolTip(self.tr("Shuffle (H)"))
         self.fullscreen_btn.setToolTip(self.tr("Fullscreen (F)"))
         self.playlist_btn.setToolTip(self.tr("Playlist (Ctrl+L)"))
+        self.subtitle_btn.setToolTip(self.tr("Subtitles (Ctrl+Shift+S)"))
 
         # Retranslate combo box items, preserving the current selection.
         speed_index = self.speed_combo.currentIndex()
@@ -819,7 +834,10 @@ class ControlPanel(QWidget):
         self.seek_combo.blockSignals(True)
 
         self.speed_combo.clear()
-        self.speed_combo.addItems(["0.25x", "0.50x", "0.75x", "1.0x", "1.5x", "2.0x", "2.5x", "3.0x", "3.5x", "4.0x"])
+        self.speed_combo.addItems([
+            "0.25x", "0.5x", "0.75x", "1.0x", "1.25x",
+            "1.5x", "1.75x", "2.0x", "2.5x", "3.0x", "3.5x", "4.0x"
+        ])
         if 0 <= speed_index < self.speed_combo.count():
             self.speed_combo.setCurrentIndex(speed_index)
         else:
@@ -836,17 +854,20 @@ class ControlPanel(QWidget):
         self.speed_combo.blockSignals(False)
         self.seek_combo.blockSignals(False)
 
-        # Refresh the accessible names/descriptions spoken by screen readers.
+        # Refresh the accessible names/descriptions spoken by screen readers (NVDA/Narrator).
         try:
             self.accessibility.setup_widget_accessibility(
                 self.position_label, self.tr("Current Position"),
                 self.tr("Current playback position"))
+            self.position_label.setFocusPolicy(Qt.NoFocus)
             self.accessibility.setup_widget_accessibility(
                 self.duration_label, self.tr("Total Duration"),
                 self.tr("Total media duration"))
+            self.duration_label.setFocusPolicy(Qt.NoFocus)
             self.accessibility.setup_slider_accessibility(
                 self.progress_slider, self.tr("Seek Bar"),
                 self._get_progress_accessible_text)
+            self._refresh_seek_accessible_text(force=True)
             self.accessibility.setup_slider_accessibility(
                 self.volume_slider, self.tr("Volume"),
                 lambda: f"{self.volume_slider.value()}%")
@@ -856,26 +877,31 @@ class ControlPanel(QWidget):
             self.accessibility.setup_widget_accessibility(
                 self.seek_combo, self.tr("Seek Interval"),
                 self.tr("Set seek forward/backward interval"))
+            is_playing = bool(
+                self.media_engine and self.media_engine.get_state() == PlaybackState.PLAYING
+            )
+            is_muted = bool(self.media_engine and self.media_engine.is_muted())
+            repeat_name = (
+                self.tr("Repeat") + ": " + self._repeat_label(self.playlist_manager.get_repeat_mode())
+                if self.playlist_manager else self.tr("Repeat")
+            )
             button_names = (
-                (self.prev_btn, "Previous", "Ctrl+Left"),
-                (self.rewind_btn, "Rewind", "Left"),
-                (self.play_btn, "Play", "Space"),
-                (self.forward_btn, "Forward", "Right"),
-                (self.next_btn, "Next", "Ctrl+Right"),
-                (self.stop_btn, "Stop", "S"),
-                (self.mute_btn, "Mute", "M"),
-                (self.repeat_btn, self._repeat_label(self.media_engine.get_repeat_mode())
-                 if self.media_engine else self.tr("Repeat"), "R"),
+                (self.prev_btn, self.tr("Previous"), "Ctrl+Left"),
+                (self.rewind_btn, self.tr("Rewind"), "Left"),
+                (self.play_btn, self.tr("Pause") if is_playing else self.tr("Play"), "Space"),
+                (self.forward_btn, self.tr("Forward"), "Right"),
+                (self.next_btn, self.tr("Next"), "Ctrl+Right"),
+                (self.stop_btn, self.tr("Stop"), "S"),
+                (self.mute_btn, self.tr("Mute"), "M"),
+                (self.repeat_btn, repeat_name, "R"),
                 (self.shuffle_btn, self.tr("Shuffle"), "H"),
-                self.fullscreen_btn and (self.fullscreen_btn, self.tr("Fullscreen"), "F"),
+                (self.fullscreen_btn, self.tr("Fullscreen"), "F"),
                 (self.playlist_btn, self.tr("Playlist"), "Ctrl+L"),
                 (self.subtitle_btn, self.tr("Subtitles"), "Ctrl+Shift+S"),
             )
-            for item in button_names:
-                if not item:
-                    continue
-                btn, name, shortcut = item
-                self.accessibility.setup_widget_accessibility(btn, name, "", shortcut)
+            for btn, name, shortcut in button_names:
+                if btn is not None:
+                    self.accessibility.setup_widget_accessibility(btn, name, "", shortcut)
         except Exception:
             pass
 

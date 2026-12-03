@@ -36,11 +36,21 @@ def configure_bundled_vlc() -> bool:
     native library at import time.  Returns True when a bundled libVLC was
     found (the caller can then rely on it instead of a system install).
     """
-    vlc_dir = resource_path("vlc")
+    candidates = [resource_path("vlc")]
+    env_dir = os.environ.get("MSMP_VLC_DIR", "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+
+    vlc_dir = None
+    for cand in candidates:
+        if (cand / "libvlc.dll").exists():
+            vlc_dir = cand
+            break
+    if vlc_dir is None:
+        return False
+
     libvlc = vlc_dir / "libvlc.dll"
     plugins = vlc_dir / "plugins"
-    if not libvlc.exists():
-        return False
 
     os.environ.setdefault("PYTHON_VLC_LIB_PATH", str(libvlc))
     if plugins.is_dir():

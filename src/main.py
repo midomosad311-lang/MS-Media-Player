@@ -55,7 +55,7 @@ try:
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtGui import QIcon
 
-    from core.app_meta import APP_NAME
+    from core.app_meta import APP_NAME, APP_VERSION
     from core.application import MediaPlayerApplication
     from core.config import ConfigManager
     from settings.settings_manager import SettingsManager
@@ -135,7 +135,7 @@ def main():
     # The display name is what Windows / the task manager / screen readers show
     # next to the window; keep it identical to the brand in every language.
     app.setApplicationDisplayName(APP_NAME)
-    app.setApplicationVersion("1.0.0")
+    app.setApplicationVersion(APP_VERSION)
     app.setOrganizationName("M S Media")
     app.setOrganizationDomain("msmedia.app")
     print("QApplication created")

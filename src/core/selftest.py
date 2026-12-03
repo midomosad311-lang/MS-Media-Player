@@ -246,15 +246,92 @@ def run_selftest(app, log_path: str = None) -> int:
             win.media_engine.set_volume(80)
             pump(100)
             _check("volume set", win.media_engine.get_volume() == 80, win.media_engine.get_volume())
-            win.media_engine.set_speed(1.5)
-            pump(100)
-            _check("speed set", abs(win.media_engine.get_speed() - 1.5) < 0.01,
-                   win.media_engine.get_speed())
-            win.media_engine.set_speed(1.0)
+            # Exercise full playback speed matrix and smooth return to 1.0x
+            speed_ok = True
+            for spd in (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 1.0):
+                win.media_engine.set_speed(spd)
+                pump(80)
+                if abs(win.media_engine.get_speed() - spd) >= 0.01:
+                    speed_ok = False
+                    break
+            _check(
+                "speed matrix 0.5x..2.0x and return to 1.0x",
+                speed_ok and abs(win.media_engine.get_speed() - 1.0) < 0.01,
+                f"final={win.media_engine.get_speed()}x",
+            )
             win.media_engine.stop()
             pump(200)
             _check("stop works", win.media_engine.get_state().value == "stopped",
                    win.media_engine.get_state().value)
+
+        # ---- NVDA / Qt accessibility & Arabic RTL checks --------------------
+        win.control_panel.setVisible(True)
+        translation.apply_language("ar")
+        pump(150)
+        _check(
+            "Arabic RTL layout direction active",
+            app.layoutDirection() == Qt.RightToLeft,
+            str(app.layoutDirection()),
+        )
+        cp = win.control_panel
+        interactive_controls = [
+            ("progress_slider", cp.progress_slider),
+            ("prev_btn", cp.prev_btn),
+            ("rewind_btn", cp.rewind_btn),
+            ("play_btn", cp.play_btn),
+            ("forward_btn", cp.forward_btn),
+            ("next_btn", cp.next_btn),
+            ("stop_btn", cp.stop_btn),
+            ("mute_btn", cp.mute_btn),
+            ("volume_slider", cp.volume_slider),
+            ("speed_combo", cp.speed_combo),
+            ("seek_combo", cp.seek_combo),
+            ("repeat_btn", cp.repeat_btn),
+            ("shuffle_btn", cp.shuffle_btn),
+            ("fullscreen_btn", cp.fullscreen_btn),
+            ("playlist_btn", cp.playlist_btn),
+            ("subtitle_btn", cp.subtitle_btn),
+        ]
+        missing_names = [
+            cid for cid, w in interactive_controls if not (w.accessibleName() or "").strip()
+        ]
+        non_focusable = [
+            cid for cid, w in interactive_controls if w.focusPolicy() == Qt.NoFocus
+        ]
+        _check(
+            "all 16 interactive controls have accessibleName for NVDA",
+            not missing_names,
+            f"missing={missing_names}" if missing_names else "16/16 labeled",
+        )
+        _check(
+            "all 16 interactive controls are keyboard-focusable",
+            not non_focusable,
+            f"unfocusable={non_focusable}" if non_focusable else "16/16 focusable",
+        )
+        ar_play_name = cp.play_btn.accessibleName()
+        ar_seek_name = cp.progress_slider.accessibleName()
+        _check(
+            "Arabic transport button accessibleName is localized (not hardcoded English)",
+            bool(ar_play_name) and ar_play_name != "Play",
+            ar_play_name,
+        )
+        _check(
+            "Arabic seek bar speaks localized duration words",
+            "المدة الكلية" in ar_seek_name,
+            ar_seek_name[:60],
+        )
+        _check(
+            "purely visual time labels stay out of Tab order",
+            cp.position_label.focusPolicy() == Qt.NoFocus
+            and cp.duration_label.focusPolicy() == Qt.NoFocus,
+        )
+        translation.apply_language("en")
+        pump(120)
+        _check(
+            "English LTR layout direction restored",
+            app.layoutDirection() == Qt.LeftToRight,
+            str(app.layoutDirection()),
+        )
 
         # ---- About dialog ---------------------------------------------------
         # Force Arabic so the credit/contact strings are deterministic.

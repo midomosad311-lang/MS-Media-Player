@@ -2,13 +2,13 @@
 
 **مشغّل وسائط احترافي لنظامي Windows وAndroid — متاح بالكامل لذوي الاحتياجات الخاصة والمبصرين على حدّ سواء.**
 
-[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64%20(v1.0.0)-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/v1.0.0)
-[![Android](https://img.shields.io/badge/Android-7.0%2B%20(v4.0)-3DDC84?logo=android&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64%20(v1.0.1)-0078D6?logo=windows&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/v1.0.1)
+[![Android](https://img.shields.io/badge/Android-7.0%2B%20(v4.1)-3DDC84?logo=android&logoColor=white)](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.1)
 [![License](https://img.shields.io/badge/license-Proprietary-red)](LICENSE)
 
 > يتوفر المشروع بإصدارين أصيلين مستقلين:
-> - **نسخة Android (`M S Media Player 4.0`):** مبنية بـ **Kotlin + Jetpack Compose + Media3 (ExoPlayer)** في مجلد [`android/`](android/)، بسبع لغات ودعم متكامل لقارئ الشاشة **Google TalkBack** والواجهة العربية RTL.
-> - **نسخة Windows (`MS Media Player 1.0.0`):** مبنية بـ **Python + PySide6 + محرّك VLC** في مجلد [`src/`](src/)، بستّ لغات ودعم كامل لـ **NVDA / JAWS / Narrator** وتنقّل كامل بلوحة المفاتيح دون الحاجة إلى Python أو تثبيت VLC.
+> - **نسخة Android (`M S Media Player 4.1`):** مبنية بـ **Kotlin + Jetpack Compose + Media3 (ExoPlayer)** في مجلد [`android/`](android/)، بسبع لغات ودعم متكامل لقارئ الشاشة **Google TalkBack** والواجهة العربية RTL، مع مكتبة وسائط محلية (`MediaStore`) وبحث يوتيوب حقيقي بالصور المصغّرة ومشغّل فيديو سينمائي.
+> - **نسخة Windows (`MS Media Player 1.0.1`):** مبنية بـ **Python + PySide6 + محرّك VLC** في مجلد [`src/`](src/)، بستّ لغات ودعم كامل لـ **NVDA / JAWS / Narrator** وتنقّل كامل بلوحة المفاتيح دون الحاجة إلى Python أو تثبيت VLC.
 
 ---
 
@@ -16,24 +16,24 @@
 
 | المنصة / النسخة | الملف | الحجم | الرابط |
 |---|---|---|---|
-| **Android 4.0 (APK موقّع — موصى به)** | `M S Media Player 4.0 Release.apk` | `4.47` م.ب | [تحميل للأندرويد (v4.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.0/M.S.Media.Player.4.0.Release.apk) · [صفحة الإصدار](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.0) |
-| **Windows — المثبّت (موصى به)** | `MSMediaPlayer_Setup_1.0.0.exe` | ‎≈ `156.3` م.ب | [تحميل المثبّت (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer_Setup_1.0.0.exe) |
-| **Windows — النسخة المحمولة** | `MSMediaPlayer.exe` | ‎≈ `156.6` م.ب | [تحميل المحمولة (v1.0.0)](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest/download/MSMediaPlayer.exe) |
+| **Android 4.1 (APK موقّع — موصى به)** | `M S Media Player 4.1 Release.apk` | `4.52` م.ب | [تحميل للأندرويد (v4.1)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/android-v4.1/M.S.Media.Player.4.1.Release.apk) · [صفحة الإصدار](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/android-v4.1) |
+| **Windows — المثبّت (موصى به)** | `MSMediaPlayer_Setup_1.0.1.exe` | ‎≈ `157.3` م.ب | [تحميل المثبّت (v1.0.1)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/v1.0.1/MSMediaPlayer_Setup_1.0.1.exe) · [صفحة الإصدار](https://github.com/midomosad311-lang/MS-Media-Player/releases/tag/v1.0.1) |
+| **Windows — النسخة المحمولة** | `MSMediaPlayer.exe` | ‎≈ `157.6` م.ب | [تحميل المحمولة (v1.0.1)](https://github.com/midomosad311-lang/MS-Media-Player/releases/download/v1.0.1/MSMediaPlayer.exe) |
 
 - **متطلبات Android:** نظام Android 7.0 (API 24) أو أحدث (مستهدف حتى Android 16 / API 36). راجع [`android/INSTALL_AR.md`](android/INSTALL_AR.md) و[`android/CHANGELOG.md`](android/CHANGELOG.md).
-- **متطلبات Windows:** نظام Windows 10 أو 11 (64-bit)؛ لا يحتاج Python ولا VLC ولا صلاحيات مدير، والمثبّت يدعم ستّ لغات واتفاقية ترخيص متاحة لقارئات الشاشة ومُلغِي تثبيت كاملاً.
+- **متطلبات Windows:** نظام Windows 10 أو 11 (64-bit)؛ لا يحتاج Python ولا VLC ولا صلاحيات مدير، والمثبّت يدعم ستّ لغات واتفاقية ترخيص متاحة لقارئات الشاشة ومُلغِي تثبيت كاملاً. راجع [`CHANGELOG.md`](CHANGELOG.md).
 
 ### التحقق من سلامة الملفات (SHA-256)
 
 ```text
-M S Media Player 4.0 Release.apk (Android)
-9ee6016a32f66120473f6460f53bc0131eadddecad7f9f8db6d533f3b7a37b4f
+M S Media Player 4.1 Release.apk (Android)
+c4e8c2d30658f9dbcbca9ae7b0fb94d118b513375c64ba7efb2ca0ffde109766
 
-MSMediaPlayer_Setup_1.0.0.exe (Windows)
-AEB789C385153EF4D0A389D1DEDAB38557718D3D9C78D1CB69096D529B34094E
+MSMediaPlayer_Setup_1.0.1.exe (Windows)
+7297050FDA9B7F63AED1DBE3D04D1623DF823B567E26131F16EECA0B047639B2
 
 MSMediaPlayer.exe (Windows)
-13FE8379F8DD777B104FA924B7CC4F2DB5963FAC7E60D308622D0D9EE026C30F
+5C15A3DDC6A1BBCDDA52C80B15BD06DD76CF1DFABB6EF087E7C7201E25C9BF37
 ```
 
 ---
@@ -55,7 +55,7 @@ MSMediaPlayer.exe (Windows)
 
 ### الطريقة 1: المثبّت (الأسهل)
 
-1. نزّل `MSMediaPlayer_Setup_1.0.0.exe` من [صفحة الإصدارات](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest).
+1. نزّل `MSMediaPlayer_Setup_1.0.1.exe` من [صفحة الإصدارات](https://github.com/midomosad311-lang/MS-Media-Player/releases/latest).
 2. شغّله واختر اللغة، ثم وافق على اتفاقية الترخيص.
 3. اختر مجلد التثبيت، ثم اضغط **تثبيت**.
 4. شغّل **MS Media Player** من سطح المكتب أو قائمة ابدأ.

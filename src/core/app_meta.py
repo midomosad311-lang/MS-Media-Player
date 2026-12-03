@@ -11,7 +11,7 @@ requested.
 # Product name - never translated, never localised.
 APP_NAME = "MS Media Player"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 
 # Organisation used by QSettings / platformdirs.
 ORG_NAME = "MSMediaPlayer"

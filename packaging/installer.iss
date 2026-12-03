@@ -28,7 +28,7 @@
 ; ===========================================================================
 
 #define MyAppName "MS Media Player"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "محمد مسعد (Mohamed Mosad)"
 #define MyAppContact "+20 10 40 24 30 45"
 #define MyAppExeName "MSMediaPlayer.exe"

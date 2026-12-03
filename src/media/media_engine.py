@@ -250,6 +250,9 @@ class MediaEngine(QObject):
             if origin:
                 self.media.add_option(f":http-origin={origin}")
 
+        # Preserve pitch when playback speed != 1.0x
+        self.media.add_option(":audio-time-stretch")
+
         # Hardware acceleration
         if self.hardware_acceleration:
             self.media.add_option(":avcodec-hw=any")
@@ -539,6 +542,8 @@ class MediaEngine(QObject):
                 try:
                     self.player.audio_set_volume(self._vlc_volume(self.volume))
                     self.player.audio_set_mute(self.muted)
+                    if abs(self.speed - 1.0) > 0.001:
+                        self.player.set_rate(self.speed)
                 except Exception:
                     pass
                 self._volume_reapply_ticks -= 1

@@ -40,6 +40,15 @@ class MediaPlayerApplication(QObject):
 
         # Connect signals
         self._connect_signals()
+        # Apply initial RTL/LTR layout direction matching the startup language.
+        try:
+            from PySide6.QtCore import Qt
+            init_lang = self.translation.get_current_language()
+            self.app.setLayoutDirection(
+                Qt.RightToLeft if init_lang == "ar" else Qt.LeftToRight
+            )
+        except Exception:
+            pass
         # Note: Global shortcuts are registered in register_shortcuts() which must be called after QApplication is created
 
         # Connect cleanup to application aboutToQuit
@@ -111,7 +120,7 @@ class MediaPlayerApplication(QObject):
         from accessibility.accessibility_manager import STANDARD_SHORTCUTS
 
         # Predefined speed steps
-        self._speed_steps = [0.25, 0.50, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
+        self._speed_steps = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 3.5, 4.0]
 
         def speed_up():
             engine = self._current_engine()
