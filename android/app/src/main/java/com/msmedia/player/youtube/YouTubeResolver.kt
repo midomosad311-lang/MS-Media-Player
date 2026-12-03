@@ -60,9 +60,7 @@ object YouTubeResolver {
     private val downloader = SettingsDownloader()
 
     @Synchronized
-    fun resolve(url: String, settings: NetworkSettings): YouTubeStream {
-        val cleaned = normalizeUrl(url)
-        if (cleaned.isBlank()) throw IOException("Empty URL")
+    internal fun ensureExtractorInitialized(settings: NetworkSettings) {
         downloader.update(settings)
         if (initialized.compareAndSet(false, true)) {
             try {
@@ -71,6 +69,13 @@ object YouTubeResolver {
                 NewPipe.init(downloader)
             }
         }
+    }
+
+    @Synchronized
+    fun resolve(url: String, settings: NetworkSettings): YouTubeStream {
+        val cleaned = normalizeUrl(url)
+        if (cleaned.isBlank()) throw IOException("Empty URL")
+        ensureExtractorInitialized(settings)
         val info = StreamInfo.getInfo(ServiceList.YouTube, cleaned)
         val title = info.name?.takeIf { it.isNotBlank() } ?: cleaned
         val duration = info.duration.coerceAtLeast(0L) * 1000L

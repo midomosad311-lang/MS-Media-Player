@@ -92,12 +92,7 @@ fun HistoryScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
         }
 
         item {
-            GradientHero(
-                colors = listOf(
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.tertiary
-                )
-            ) {
+            GradientHero {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -113,23 +108,16 @@ fun HistoryScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                     }
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
+                            .size(58.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.96f),
-                                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.80f)
-                                    )
-                                )
-                            ),
+                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             AppIcons.History,
                             contentDescription = null,
-                            modifier = Modifier.size(34.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.size(30.dp),
+                            tint = androidx.compose.ui.graphics.Color.White
                         )
                     }
                 }

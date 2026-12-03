@@ -212,28 +212,20 @@ private fun AboutAppScreen(
         }
 
         item {
-            GradientHero(
-                colors = listOf(
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.secondary,
-                    MaterialTheme.colorScheme.tertiary
-                )
-            ) {
+            GradientHero {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(68.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.95f)
-                            ),
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color.White.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            AppIcons.PlayArrow,
+                            AppIcons.BrandMark,
                             contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            modifier = Modifier.size(34.dp),
+                            tint = Color.White
                         )
                     }
                     Spacer(Modifier.width(14.dp))

@@ -28,6 +28,8 @@ import com.msmedia.player.MsMediaApp
 import com.msmedia.player.data.AppSettings
 import com.msmedia.player.data.BackupManager
 import com.msmedia.player.data.EqualizerSettings
+import com.msmedia.player.data.MediaLibraryRepository
+import com.msmedia.player.data.MediaLibraryState
 import com.msmedia.player.data.MediaRef
 import com.msmedia.player.data.RepeatModes
 import com.msmedia.player.data.StartupBehavior
@@ -42,6 +44,9 @@ import com.msmedia.player.util.PlaylistIO
 import com.msmedia.player.util.TimeFormat
 import com.msmedia.player.youtube.YouTubeCaption
 import com.msmedia.player.youtube.YouTubeResolver
+import com.msmedia.player.youtube.YouTubeSearchItem
+import com.msmedia.player.youtube.YouTubeSearchService
+import org.schabi.newpipe.extractor.Page
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -167,13 +172,35 @@ private data class PendingOpen(
 )
 
 @OptIn(UnstableApi::class)
+data class YouTubeSearchUiState(
+    val query: String = "",
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val items: List<YouTubeSearchItem> = emptyList(),
+    val hasMore: Boolean = false,
+    val hasSearched: Boolean = false,
+    val provider: String = "",
+    val errorKey: String? = null,
+    val errorDetail: String? = null
+)
+
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as MsMediaApp
     private val settingsRepository get() = app.settings
+    private val libraryRepository = MediaLibraryRepository(application.applicationContext)
 
     private val _state = MutableStateFlow(PlayerUiState())
     val state: StateFlow<PlayerUiState> = _state.asStateFlow()
+
+    val mediaLibrary: StateFlow<MediaLibraryState> = libraryRepository.state
+
+    private val _youtubeSearch = MutableStateFlow(YouTubeSearchUiState())
+    val youtubeSearch: StateFlow<YouTubeSearchUiState> = _youtubeSearch.asStateFlow()
+
+    private var youtubeSearchJob: Job? = null
+    private var ytNextPageToken: String? = null
+    private var ytNextExtractorPage: Page? = null
 
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message.asStateFlow()
@@ -381,6 +408,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         connect()
     }
 
+    @OptIn(UnstableApi::class)
     private fun connect() {
         if (controller != null || connecting) return
         connecting = true
@@ -421,7 +449,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             val volume = settings.defaultVolume.coerceIn(0, 100) / 100f
             controller.volume = volume
             if (volume > 0f) lastNonZeroVolume = volume
-            controller.setPlaybackSpeed(settings.defaultSpeed.coerceIn(0.25f, 4f))
+            controller.playbackParameters = androidx.media3.common.PlaybackParameters(
+                settings.defaultSpeed.coerceIn(0.25f, 4f),
+                1.0f
+            )
             controller.shuffleModeEnabled = settings.shuffle
             controller.repeatMode = when (settings.repeatMode) {
                 RepeatModes.ONE -> Player.REPEAT_MODE_ONE
@@ -703,6 +734,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    @OptIn(UnstableApi::class)
     private fun audioLabel(
         group: androidx.media3.common.Tracks.Group,
         index: Int
@@ -1223,7 +1255,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSpeed(speed: Float) {
         val clamped = speed.coerceIn(0.25f, 4f)
-        withController { it.setPlaybackSpeed(clamped) }
+        withController {
+            it.playbackParameters = androidx.media3.common.PlaybackParameters(clamped, 1.0f)
+        }
         _state.value = _state.value.copy(speed = clamped)
     }
 
@@ -2316,7 +2350,114 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    // ------------------------------------------------------------------
+    // Device MediaStore library & YouTube search
+    // ------------------------------------------------------------------
+
+    fun ensureMediaLibraryLoaded() {
+        viewModelScope.launch {
+            libraryRepository.ensureLoaded()
+        }
+    }
+
+    fun refreshMediaLibrary() {
+        viewModelScope.launch {
+            libraryRepository.refresh()
+        }
+    }
+
+    fun searchYouTube(rawQuery: String) {
+        val clean = rawQuery.trim()
+        if (clean.isBlank()) {
+            clearYouTubeSearch()
+            return
+        }
+        youtubeSearchJob?.cancel()
+        ytNextPageToken = null
+        ytNextExtractorPage = null
+        _youtubeSearch.value = YouTubeSearchUiState(
+            query = clean,
+            loading = true,
+            hasSearched = true
+        )
+        youtubeSearchJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    YouTubeSearchService.search(clean, settingsRepository.value.network)
+                }
+            }
+            result.onSuccess { response ->
+                ytNextPageToken = response.nextPageToken
+                ytNextExtractorPage = response.nextExtractorPage
+                _youtubeSearch.value = YouTubeSearchUiState(
+                    query = clean,
+                    loading = false,
+                    items = response.items,
+                    hasMore = response.nextPageToken != null || response.nextExtractorPage != null,
+                    hasSearched = true,
+                    provider = response.provider
+                )
+            }.onFailure { err ->
+                _youtubeSearch.value = YouTubeSearchUiState(
+                    query = clean,
+                    loading = false,
+                    items = emptyList(),
+                    hasMore = false,
+                    hasSearched = true,
+                    errorKey = "youtube_search_error",
+                    errorDetail = err.localizedMessage?.take(180)
+                )
+            }
+        }
+    }
+
+    fun loadMoreYouTubeResults() {
+        val current = _youtubeSearch.value
+        if (current.loading || current.loadingMore || !current.hasMore) return
+        val token = ytNextPageToken
+        val page = ytNextExtractorPage
+        if (token == null && page == null) return
+        _youtubeSearch.value = current.copy(loadingMore = true, errorKey = null)
+        youtubeSearchJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    YouTubeSearchService.search(
+                        query = current.query,
+                        settings = settingsRepository.value.network,
+                        pageToken = token,
+                        extractorPage = page
+                    )
+                }
+            }
+            result.onSuccess { response ->
+                ytNextPageToken = response.nextPageToken
+                ytNextExtractorPage = response.nextExtractorPage
+                val merged = (current.items + response.items).distinctBy { it.watchUrl }
+                _youtubeSearch.value = current.copy(
+                    loadingMore = false,
+                    items = merged,
+                    hasMore = response.nextPageToken != null || response.nextExtractorPage != null,
+                    provider = response.provider
+                )
+            }.onFailure { err ->
+                _youtubeSearch.value = current.copy(
+                    loadingMore = false,
+                    errorKey = "youtube_search_error",
+                    errorDetail = err.localizedMessage?.take(180)
+                )
+            }
+        }
+    }
+
+    fun clearYouTubeSearch() {
+        youtubeSearchJob?.cancel()
+        ytNextPageToken = null
+        ytNextExtractorPage = null
+        _youtubeSearch.value = YouTubeSearchUiState()
+    }
+
     override fun onCleared() {
+        youtubeSearchJob?.cancel()
         flushHistory()
         tickerJob?.cancel()
         runCatching { tts?.stop() }

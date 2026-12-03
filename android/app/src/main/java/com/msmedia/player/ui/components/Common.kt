@@ -257,26 +257,19 @@ fun PageHeader(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        )
-                    ),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(22.dp),
                     tint = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -290,7 +283,7 @@ fun PageHeader(
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -309,8 +302,8 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     ) {
         Box(
             Modifier
-                .width(4.dp)
-                .height(18.dp)
+                .width(3.dp)
+                .height(16.dp)
                 .clip(RoundedCornerShape(2.dp))
                 .background(MaterialTheme.colorScheme.primary)
         )
@@ -319,33 +312,46 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
             text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() }
         )
     }
 }
 
 /**
- * Bright, high contrast hero block used by Home, History, Settings and About.
- * It gives sighted users a strong visual anchor while every child keeps its own
- * text/label so TalkBack users can navigate the very same screen.
+ * Cohesive high-contrast cinema hero banner used by Home, History, and About.
+ * Always renders crisp white text over a deep brand gradient (or solid black
+ * with white outline in High Contrast mode) so legibility stays WCAG AAA.
  */
 @Composable
 fun GradientHero(
     modifier: Modifier = Modifier,
-    colors: List<Color> = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.secondary
-    ),
-    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
+    colors: List<Color> = emptyList(),
+    contentColor: Color = Color.White,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isContrast = LocalAppSettings.current.theme == com.msmedia.player.data.Themes.CONTRAST
+    val isDark = com.msmedia.player.ui.theme.isResolvedDarkTheme(LocalAppSettings.current.theme)
+    val resolvedColors = when {
+        isContrast -> com.msmedia.player.ui.theme.MSMediaBrand.CinemaHeroContrast
+        colors.size >= 2 -> colors
+        isDark -> com.msmedia.player.ui.theme.MSMediaBrand.CinemaHeroDark
+        else -> com.msmedia.player.ui.theme.MSMediaBrand.CinemaHeroLight
+    }
+    val shape = RoundedCornerShape(22.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(colors))
-            .padding(20.dp)
+            .clip(shape)
+            .background(Brush.linearGradient(resolvedColors))
+            .then(
+                if (isContrast) {
+                    Modifier.border(1.5.dp, Color.White, shape)
+                } else {
+                    Modifier.border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+                }
+            )
+            .padding(18.dp)
     ) {
         androidx.compose.runtime.CompositionLocalProvider(
             LocalContentColor provides contentColor
@@ -362,7 +368,7 @@ fun SurfaceCard(
     accessibilityLabel: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
     val clickAction = if (onClick != null) hapticClick(onClick) else null
     val actionSemantics = if (clickAction != null && !accessibilityLabel.isNullOrBlank()) {
         Modifier.accessibleActionSemantics(accessibilityLabel, clickAction)
@@ -373,7 +379,7 @@ fun SurfaceCard(
         .fillMaxWidth()
         .border(
             width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f),
+            color = MaterialTheme.colorScheme.outlineVariant,
             shape = shape
         )
     if (clickAction != null) {
@@ -382,18 +388,18 @@ fun SurfaceCard(
             modifier = cardModifier.then(actionSemantics),
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Column(Modifier.padding(16.dp), content = content)
+            Column(Modifier.padding(14.dp), content = content)
         }
     } else {
         Card(
             modifier = cardModifier,
             shape = shape,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Column(Modifier.padding(16.dp), content = content)
+            Column(Modifier.padding(14.dp), content = content)
         }
     }
 }
@@ -408,42 +414,35 @@ fun ActionTile(
     accent: Color? = null
 ) {
     val accentColor = accent ?: MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(18.dp)
     val clickAction = hapticClick(onClick)
     val hasSubtitle = !subtitle.isNullOrBlank()
     val accessibleLabel = if (hasSubtitle) "$title. $subtitle" else title
     Card(
         modifier = modifier
-            .heightIn(min = if (hasSubtitle) 124.dp else 108.dp)
-            .border(1.dp, accentColor.copy(alpha = 0.28f), shape)
+            .heightIn(min = if (hasSubtitle) 108.dp else 94.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
             .accessibleClick(accessibleLabel, clickAction),
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    accentColor.copy(alpha = 0.26f),
-                                    accentColor.copy(alpha = 0.10f)
-                                )
-                            )
-                        ),
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accentColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         icon,
                         contentDescription = null,
-                        modifier = Modifier.size(25.dp),
+                        modifier = Modifier.size(22.dp),
                         tint = accentColor
                     )
                 }
@@ -451,24 +450,25 @@ fun ActionTile(
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
                 )
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (hasSubtitle) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(3.dp))
                 Text(
                     subtitle.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -807,22 +807,15 @@ fun EmptyState(
     ) {
         Box(
             modifier = Modifier
-                .size(92.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    )
-                ),
+                .size(76.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(36.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }

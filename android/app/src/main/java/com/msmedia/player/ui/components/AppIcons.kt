@@ -424,4 +424,77 @@ object AppIcons {
         moveTo(6f, 6f); lineTo(18f, 18f)
         moveTo(18f, 6f); lineTo(6f, 18f)
     }
+
+    /** Cohesive MS Media Player emblem: sleek rounded-cinema frame + play triangle. */
+    val BrandMark = evenOddVector("BrandMark") {
+        moveTo(5f, 3f); lineTo(19f, 3f)
+        curveTo(20.66f, 3f, 22f, 4.34f, 22f, 6f)
+        lineTo(22f, 18f)
+        curveTo(22f, 19.66f, 20.66f, 21f, 19f, 21f)
+        lineTo(5f, 21f)
+        curveTo(3.34f, 21f, 2f, 19.66f, 2f, 18f)
+        lineTo(2f, 6f)
+        curveTo(2f, 4.34f, 3.34f, 3f, 5f, 3f)
+        close()
+        moveTo(9.5f, 7.8f); lineTo(16.8f, 12f); lineTo(9.5f, 16.2f); close()
+    }
+
+    val Library = stroke("Library") {
+        moveTo(4f, 6f); lineTo(4f, 19f); lineTo(18f, 19f)
+        moveTo(8f, 4f); lineTo(20f, 4f); lineTo(20f, 16f); lineTo(8f, 16f); close()
+        moveTo(12.5f, 7.8f); lineTo(16.5f, 10f); lineTo(12.5f, 12.2f); close()
+    }
+
+    val MusicNote = stroke("MusicNote") {
+        moveTo(10f, 18f)
+        curveTo(10f, 19.66f, 8.66f, 21f, 7f, 21f)
+        curveTo(5.34f, 21f, 4f, 19.66f, 4f, 18f)
+        curveTo(4f, 16.34f, 5.34f, 15f, 7f, 15f)
+        curveTo(8.66f, 15f, 10f, 16.34f, 10f, 18f)
+        close()
+        moveTo(10f, 18f); lineTo(10f, 6f); lineTo(19f, 4f); lineTo(19f, 16f)
+        moveTo(19f, 16f)
+        curveTo(19f, 17.66f, 17.66f, 19f, 16f, 19f)
+        curveTo(14.34f, 19f, 13f, 17.66f, 13f, 16f)
+        curveTo(13f, 14.34f, 14.34f, 13f, 16f, 13f)
+        curveTo(17.66f, 13f, 19f, 14.34f, 19f, 16f)
+        close()
+    }
+
+    val Sort = stroke("Sort") {
+        moveTo(4f, 7f); lineTo(20f, 7f)
+        moveTo(4f, 12f); lineTo(15f, 12f)
+        moveTo(4f, 17f); lineTo(10f, 17f)
+    }
+
+    val Refresh = stroke("Refresh") {
+        moveTo(20f, 12f)
+        curveTo(20f, 16.42f, 16.42f, 20f, 12f, 20f)
+        curveTo(7.58f, 20f, 4f, 16.42f, 4f, 12f)
+        curveTo(4f, 7.58f, 7.58f, 4f, 12f, 4f)
+        curveTo(15.3f, 4f, 18.14f, 6f, 19.35f, 8.85f)
+        moveTo(20f, 4f); lineTo(20f, 9f); lineTo(15f, 9f)
+    }
+
+    val RotateScreen = stroke("RotateScreen") {
+        moveTo(7f, 4f); lineTo(17f, 4f); lineTo(17f, 14f); lineTo(7f, 14f); close()
+        moveTo(4f, 18f); lineTo(20f, 18f)
+        moveTo(17f, 15.5f); lineTo(20f, 18f); lineTo(17f, 20.5f)
+    }
+
+    val ExternalLink = stroke("ExternalLink") {
+        moveTo(14f, 4f); lineTo(20f, 4f); lineTo(20f, 10f)
+        moveTo(11f, 13f); lineTo(20f, 4f)
+        moveTo(19f, 14f); lineTo(19f, 19f); lineTo(5f, 19f); lineTo(5f, 5f); lineTo(10f, 5f)
+    }
+
+    val ThemeToggle = stroke("ThemeToggle") {
+        moveTo(12f, 3f)
+        curveTo(7.03f, 3f, 3f, 7.03f, 3f, 12f)
+        curveTo(3f, 16.97f, 7.03f, 21f, 12f, 21f)
+        curveTo(16.97f, 21f, 21f, 16.97f, 21f, 12f)
+        curveTo(21f, 7.03f, 16.97f, 3f, 12f, 3f)
+        close()
+        moveTo(12f, 3f); lineTo(12f, 21f)
+    }
 }

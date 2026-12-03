@@ -161,7 +161,8 @@ data class NetworkSettings(
     val proxyHost: String = "",
     val proxyPort: Int = 8080,
     val proxyUser: String = "",
-    val proxyPass: String = ""
+    val proxyPass: String = "",
+    val youtubeApiKey: String = ""
 )
 
 @Serializable

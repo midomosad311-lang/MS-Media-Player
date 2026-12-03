@@ -102,6 +102,7 @@ class MediaEngine(QObject):
                 '--no-osd',
                 '--quiet',
                 '--no-xlib',
+                '--audio-time-stretch',
             ]
 
             # Hardware acceleration

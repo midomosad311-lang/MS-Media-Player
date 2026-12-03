@@ -256,8 +256,7 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
             item {
                 PageHeader(
                     title = str("nav_settings"),
-                    icon = Icons.Default.Settings,
-                    onBack = { actions.navigateBack() }
+                    icon = Icons.Default.Settings
                 )
             }
             items(sections, key = { it.key }) { def ->
@@ -602,6 +601,16 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                                         it.copy(timeoutMs = timeoutSeconds.roundToInt() * 1000)
                                     }
                                 }
+                            )
+                            ChoiceRow(
+                                title = str("youtube_api_key"),
+                                value = if (settings.network.youtubeApiKey.isBlank()) {
+                                    str("youtube_api_key_auto")
+                                } else {
+                                    "••••••"
+                                },
+                                icon = AppIcons.YouTube,
+                                onClick = { inputTarget = "yt_api_key" }
                             )
                             ChoiceRow(
                                 title = str("user_agent"),
@@ -1012,6 +1021,12 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                 initial = settings.network.userAgent
                 type = KeyboardType.Text
             }
+            "yt_api_key" -> {
+                title = str("youtube_api_key")
+                label = str("youtube_api_key_hint")
+                initial = settings.network.youtubeApiKey
+                type = KeyboardType.Password
+            }
             "proxy_host" -> {
                 title = str("proxy_host")
                 label = str("proxy_host")
@@ -1046,6 +1061,7 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
             onConfirm = { value ->
                 when (input) {
                     "ua" -> updateNetwork { it.copy(userAgent = value) }
+                    "yt_api_key" -> updateNetwork { it.copy(youtubeApiKey = value) }
                     "proxy_host" -> updateNetwork { it.copy(proxyHost = value) }
                     "proxy_port" -> updateNetwork {
                         it.copy(proxyPort = value.toIntOrNull()?.coerceIn(1, 65535) ?: it.proxyPort)

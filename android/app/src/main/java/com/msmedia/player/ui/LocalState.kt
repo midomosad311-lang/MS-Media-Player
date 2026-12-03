@@ -6,7 +6,8 @@ import com.msmedia.player.subtitles.SubtitleExportFormat
 
 /**
  * Lambdas provided by MainActivity so every screen can trigger document
- * pickers without knowing about ActivityResult APIs.
+ * pickers, permissions, orientation, and navigation without knowing about
+ * ActivityResult APIs.
  */
 class AppActions(
     val pickMedia: () -> Unit = {},
@@ -20,11 +21,15 @@ class AppActions(
     val importBackup: () -> Unit = {},
     val exportHistoryCsv: () -> Unit = {},
     val openPermissions: () -> Unit = {},
+    val requestMediaPermission: () -> Unit = {},
     val shareText: (String) -> Unit = {},
+    val openExternalUrl: (String) -> Unit = {},
     val enterPip: () -> Unit = {},
     val requestTab: (Int) -> Unit = {},
+    val openYouTubeSearch: () -> Unit = {},
     val navigateBack: () -> Unit = {},
-    val setFullscreen: (Boolean) -> Unit = {}
+    val setFullscreen: (Boolean) -> Unit = {},
+    val toggleOrientation: () -> Unit = {}
 )
 
 val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
@@ -38,4 +43,5 @@ object Tabs {
     const val ABOUT = 4
     const val SEARCH = 5
     const val HISTORY = 6
+    const val LIBRARY = 7
 }

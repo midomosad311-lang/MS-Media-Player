@@ -248,8 +248,7 @@ fun PlaylistsScreen(
                 PageHeader(
                     title = str("playlists"),
                     subtitle = str("current_queue"),
-                    icon = AppIcons.Queue,
-                    onBack = { actions.navigateBack() }
+                    icon = AppIcons.Queue
                 )
             }
 

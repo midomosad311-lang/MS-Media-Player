@@ -15,19 +15,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,8 +44,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.msmedia.player.data.MediaRef
+import com.msmedia.player.data.Themes
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
@@ -49,13 +57,18 @@ import com.msmedia.player.ui.LocalAppSettings
 import com.msmedia.player.ui.Tabs
 import com.msmedia.player.ui.components.ActionTile
 import com.msmedia.player.ui.components.AppIcons
+import com.msmedia.player.ui.components.GradientHero
 import com.msmedia.player.ui.components.PageHeader
 import com.msmedia.player.ui.components.ScreenList
+import com.msmedia.player.ui.components.SectionTitle
+import com.msmedia.player.ui.components.SmallIconButton
 import com.msmedia.player.ui.components.SurfaceCard
-import com.msmedia.player.ui.components.SwitchRow
 import com.msmedia.player.ui.components.accessibleActionSemantics
 import com.msmedia.player.ui.components.hapticClick
 import com.msmedia.player.ui.components.str
+import com.msmedia.player.ui.theme.MSMediaBrand
+import com.msmedia.player.ui.theme.isResolvedDarkTheme
+import com.msmedia.player.util.LocalMediaThumbnail
 import com.msmedia.player.util.TimeFormat
 
 private data class HomeTileDef(
@@ -69,9 +82,14 @@ private data class HomeTileDef(
 fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingValues) {
     val settings = LocalAppSettings.current
     val actions = LocalAppActions.current
+    val library by vm.mediaLibrary.collectAsStateWithLifecycle()
     var showUrlDialog by remember { mutableStateOf(false) }
-    var showYouTubeDialog by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        vm.ensureMediaLibraryLoaded()
+    }
+
+    val isDark = isResolvedDarkTheme(settings.theme)
     val session = settings.lastSession
     val sessionCurrent = session.items.getOrNull(session.index)
     val fontScale = LocalDensity.current.fontScale
@@ -82,36 +100,36 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
         else -> 2
     }
 
-    val homeTiles = listOf(
+    val quickActions = listOf(
+        HomeTileDef(
+            icon = AppIcons.Library,
+            title = str("nav_library"),
+            accent = MaterialTheme.colorScheme.primary,
+            onClick = { actions.requestTab(Tabs.LIBRARY) }
+        ),
+        HomeTileDef(
+            icon = AppIcons.YouTube,
+            title = str("youtube_search_tab"),
+            accent = MSMediaBrand.YouTubeAccent,
+            onClick = { actions.openYouTubeSearch() }
+        ),
         HomeTileDef(
             icon = AppIcons.File,
             title = str("open_file"),
-            accent = MaterialTheme.colorScheme.primary,
+            accent = MaterialTheme.colorScheme.secondary,
             onClick = { actions.pickMedia() }
         ),
         HomeTileDef(
             icon = AppIcons.Folder,
             title = str("open_folder"),
-            accent = MaterialTheme.colorScheme.secondary,
+            accent = MaterialTheme.colorScheme.tertiary,
             onClick = { actions.pickFolder() }
         ),
         HomeTileDef(
             icon = AppIcons.Link,
             title = str("open_url"),
-            accent = MaterialTheme.colorScheme.tertiary,
-            onClick = { showUrlDialog = true }
-        ),
-        HomeTileDef(
-            icon = AppIcons.YouTube,
-            title = str("play_youtube"),
-            accent = MaterialTheme.colorScheme.error,
-            onClick = { showYouTubeDialog = true }
-        ),
-        HomeTileDef(
-            icon = AppIcons.Search,
-            title = str("search_title"),
             accent = MaterialTheme.colorScheme.primary,
-            onClick = { actions.requestTab(Tabs.SEARCH) }
+            onClick = { showUrlDialog = true }
         ),
         HomeTileDef(
             icon = AppIcons.History,
@@ -121,16 +139,175 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
         )
     )
 
+    val recentPreview: List<MediaRef> = remember(settings.recentFiles, library.allItems) {
+        if (settings.recentFiles.isNotEmpty()) {
+            settings.recentFiles.take(6)
+        } else {
+            library.allItems.take(6).map { it.toMediaRef() }
+        }
+    }
+
     ScreenList(innerPadding) {
         item {
             PageHeader(
                 title = str("app_name"),
-                icon = AppIcons.PlayArrow
+                subtitle = str("app_tagline"),
+                icon = AppIcons.BrandMark,
+                actions = {
+                    SmallIconButton(
+                        icon = AppIcons.ThemeToggle,
+                        description = if (isDark) str("theme_light") else str("theme_dark"),
+                        onClick = {
+                            val next = if (isDark) Themes.LIGHT else Themes.DARK
+                            vm.updateSettings({ it.copy(theme = next) }, reloadService = false)
+                        }
+                    )
+                    SmallIconButton(
+                        icon = AppIcons.Search,
+                        description = str("search_title"),
+                        onClick = { actions.requestTab(Tabs.SEARCH) }
+                    )
+                }
             )
         }
 
-        // Core 6 actions in a responsive equal-height grid — icon + title only, no secondary descriptions.
-        homeTiles.chunked(columns).forEach { rowTiles ->
+        // Hero Banner: Now Playing OR Continue Last Session OR Ready Brand Banner
+        item {
+            GradientHero {
+                when {
+                    state.current != null -> {
+                        val active = state.current
+                        val progress = if (state.durationMs > 0L) {
+                            (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
+                        } else 0f
+                        Text(
+                            text = if (state.isPlaying) str("state_playing") else str("state_paused"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF7DD3FC)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = active.displayTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (state.durationMs > 0L) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = Color(0xFF38BDF8),
+                                trackColor = Color.White.copy(alpha = 0.22f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp))
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { actions.requestTab(Tabs.PLAYER) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF38BDF8),
+                                    contentColor = Color(0xFF002438)
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(str("nav_player"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    sessionCurrent != null -> {
+                        Text(
+                            text = str("resume_last"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF7DD3FC)
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = sessionCurrent.displayTitle,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = str("resume_last_desc", TimeFormat.formatTime(session.positionMs)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        val continueAction = hapticClick {
+                            vm.continueLastSession()
+                            actions.requestTab(Tabs.PLAYER)
+                        }
+                        Button(
+                            onClick = continueAction,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF38BDF8),
+                                contentColor = Color(0xFF002438)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .accessibleActionSemantics(
+                                    label = str("continue_playing"),
+                                    action = continueAction
+                                )
+                        ) {
+                            Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(str("continue_playing"), fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    else -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = str("home_hero_ready_title"),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = str(
+                                        "library_subtitle",
+                                        library.videoItems.size,
+                                        library.audioItems.size
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.85f)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Button(
+                                onClick = { actions.requestTab(Tabs.LIBRARY) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF38BDF8),
+                                    contentColor = Color(0xFF002438)
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text(str("nav_library"), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionTitle(str("home_quick_actions")) }
+
+        quickActions.chunked(columns).forEach { rowTiles ->
             item {
                 Row(
                     modifier = Modifier
@@ -147,7 +324,6 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .heightIn(min = 108.dp)
                         )
                     }
                     repeat(columns - rowTiles.size) {
@@ -157,67 +333,68 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
             }
         }
 
-        // Only show Resume Last Session when no media is actively loaded (MiniPlayer handles active playback).
-        if (state.current == null && sessionCurrent != null) {
+        if (recentPreview.isNotEmpty()) {
             item {
-                SurfaceCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionTitle(
+                        text = if (settings.recentFiles.isNotEmpty()) str("search_source_recent") else str("nav_library"),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = { actions.requestTab(Tabs.LIBRARY) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(str("nav_library"))
+                    }
+                }
+            }
+            items(recentPreview, key = { "home_recent:${it.uri}" }) { ref ->
+                val isVideo = ref.mimeType.startsWith("video", ignoreCase = true)
+                SurfaceCard(
+                    onClick = {
+                        vm.playMediaRef(ref)
+                        actions.requestTab(Tabs.PLAYER)
+                    },
+                    accessibilityLabel = ref.displayTitle
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(15.dp))
-                                .background(MaterialTheme.colorScheme.tertiaryContainer),
-                            contentAlignment = Alignment.Center
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(12.dp))
                         ) {
-                            Icon(
-                                AppIcons.Clock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onTertiaryContainer
+                            LocalMediaThumbnail(
+                                uri = ref.uri,
+                                isVideo = isVideo,
+                                fallbackIcon = if (isVideo) AppIcons.Video else AppIcons.MusicNote,
+                                modifier = Modifier.fillMaxWidth().fillMaxHeight()
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                str("resume_last"),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                sessionCurrent.displayTitle,
-                                style = MaterialTheme.typography.bodyMedium,
+                                ref.displayTitle,
+                                style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                str(
-                                    "resume_last_desc",
-                                    TimeFormat.formatTime(session.positionMs)
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (ref.durationMs > 0L) {
+                                Text(
+                                    TimeFormat.formatTime(ref.durationMs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    val continueAction = hapticClick {
-                        vm.continueLastSession()
-                        actions.requestTab(Tabs.PLAYER)
-                    }
-                    Button(
-                        onClick = continueAction,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .accessibleActionSemantics(
-                                label = str("continue_playing"),
-                                action = continueAction
-                            )
-                    ) {
                         Icon(
                             AppIcons.PlayArrow,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(str("continue_playing"))
                     }
                 }
             }
@@ -225,107 +402,64 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
     }
 
     if (showUrlDialog) {
-        OpenUrlDialog(
-            isYouTube = false,
+        OpenStreamUrlDialog(
             onDismiss = { showUrlDialog = false },
-            onOpen = { url, title, addToQueue, _ ->
+            onOpen = { url, title, addToQueue ->
                 vm.openUrl(url, title, play = true, addToQueue = addToQueue)
                 actions.requestTab(Tabs.PLAYER)
                 showUrlDialog = false
             }
         )
     }
-
-    if (showYouTubeDialog) {
-        OpenUrlDialog(
-            isYouTube = true,
-            onDismiss = { showYouTubeDialog = false },
-            onOpen = { url, _, _, audioOnly ->
-                vm.playYouTube(url, audioOnly = audioOnly)
-                actions.requestTab(Tabs.PLAYER)
-                showYouTubeDialog = false
-            }
-        )
-    }
 }
 
 @Composable
-private fun OpenUrlDialog(
-    isYouTube: Boolean,
+private fun OpenStreamUrlDialog(
     onDismiss: () -> Unit,
-    onOpen: (String, String, Boolean, Boolean) -> Unit
+    onOpen: (String, String, Boolean) -> Unit
 ) {
     var url by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var addToQueue by remember { mutableStateOf(false) }
-    var audioOnly by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (isYouTube) str("youtube_url") else str("open_url_title"))
-        },
+        title = { Text(str("open_url_title")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                val urlLabel = str("url_label")
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it },
-                    label = { Text(urlLabel) },
-                    placeholder = {
-                        Text(
-                            if (isYouTube) str("youtube_url_hint")
-                            else str("stream_url_hint")
-                        )
-                    },
+                    label = { Text(str("url_label")) },
+                    placeholder = { Text(str("stream_url_hint")) },
                     singleLine = false,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
-                if (!isYouTube) {
-                    val nameLabel = str("name_label")
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text(nameLabel) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .toggleable(
-                                value = addToQueue,
-                                role = Role.Checkbox,
-                                onValueChange = { addToQueue = it }
-                            )
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Checkbox(
-                            checked = addToQueue,
-                            onCheckedChange = null
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(str("name_label")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = addToQueue,
+                            role = Role.Checkbox,
+                            onValueChange = { addToQueue = it }
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text(str("add_to_queue"), style = MaterialTheme.typography.bodyLarge)
-                    }
-                } else {
-                    SwitchRow(
-                        title = str("youtube_audio_only"),
-                        checked = audioOnly,
-                        onCheckedChange = { audioOnly = it }
-                    )
-                }
-                if (isYouTube) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        str("youtube_disclaimer"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        .padding(vertical = 4.dp)
+                ) {
+                    Checkbox(checked = addToQueue, onCheckedChange = null)
+                    Spacer(Modifier.width(10.dp))
+                    Text(str("add_to_queue"), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         },
@@ -334,7 +468,7 @@ private fun OpenUrlDialog(
                 onClick = {
                     val trimmed = url.trim()
                     if (trimmed.isNotEmpty()) {
-                        onOpen(trimmed, title.trim(), addToQueue, audioOnly)
+                        onOpen(trimmed, title.trim(), addToQueue)
                     }
                 },
                 enabled = url.isNotBlank()

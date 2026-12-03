@@ -51,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -217,6 +219,12 @@ fun PlayerScreen(
         onPictureInPicture = { actions.enterPip() }
     )
 
+    val persistentVideoSurface = remember(vm) {
+        movableContentOf<String, Modifier> { resizeMode, mod ->
+            PlayerSurface(vm, resizeMode, mod)
+        }
+    }
+
     if (pipMode) {
         Box(
             Modifier
@@ -224,7 +232,7 @@ fun PlayerScreen(
                 .background(Color.Black)
         ) {
             if (state.showVideoControls) {
-                PlayerSurface(vm, settings.videoResizeMode, Modifier.fillMaxSize())
+                persistentVideoSurface(settings.videoResizeMode, Modifier.fillMaxSize())
                 SubtitleOverlay(
                     state = state,
                     subtitleColor = settings.subtitle.textColor,
@@ -320,11 +328,18 @@ fun PlayerScreen(
     val configuration = LocalConfiguration.current
     val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val screenHeightDp = configuration.screenHeightDp
+    val screenWidthDp = configuration.screenWidthDp
     val immersive = state.showVideoControls && (fullscreen || landscape)
     val openCustomStep: () -> Unit = {
         customStepMinutes = ""
         customStepSeconds = ""
         showCustomStepDialog = true
+    }
+
+    val cycleResizeMode: () -> Unit = {
+        val modes = ResizeModes.all
+        val nextIndex = (modes.indexOf(settings.videoResizeMode) + 1) % modes.size
+        vm.setResizeMode(modes[nextIndex])
     }
 
     if (immersive) {
@@ -333,7 +348,7 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
-            PlayerSurface(vm, settings.videoResizeMode, Modifier.fillMaxSize())
+            persistentVideoSurface(settings.videoResizeMode, Modifier.fillMaxSize())
 
             Box(
                 Modifier
@@ -360,100 +375,120 @@ fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = if (controlsVisible) 240.dp else 24.dp
+                        start = 20.dp,
+                        end = 20.dp,
+                        bottom = if (controlsVisible) 164.dp else 24.dp
                     )
             )
 
             if (controlsVisible) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                // Sleek translucent cinema top scrim (crisp white ink over dark gradient)
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .statusBarsPadding()
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SmallIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            description = str("back"),
-                            onClick = {
-                                if (fullscreen) {
-                                    actions.setFullscreen(false)
-                                } else {
-                                    actions.navigateBack()
-                                }
-                            }
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xD9000000),
+                                    Color(0x88000000),
+                                    Color.Transparent
+                                )
+                            )
                         )
-                        val fullTitle = state.current?.displayTitle ?: str("app_name")
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                fullTitle,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics {
-                                    heading()
-                                    contentDescription = fullTitle
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides Color.White
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SmallIconButton(
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                description = str("back"),
+                                onClick = {
+                                    if (fullscreen) {
+                                        actions.setFullscreen(false)
+                                    } else {
+                                        actions.navigateBack()
+                                    }
                                 }
                             )
-                            if (state.isBuffering) {
+                            val fullTitle = state.current?.displayTitle ?: str("app_name")
+                            Column(Modifier.weight(1f)) {
                                 Text(
-                                    str("buffering"),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    fullTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.semantics {
+                                        heading()
+                                        contentDescription = fullTitle
+                                    }
                                 )
+                                if (state.isBuffering) {
+                                    Text(
+                                        str("buffering"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF7DD3FC)
+                                    )
+                                }
                             }
+                            SmallIconButton(
+                                icon = AppIcons.Aspect,
+                                description = "${str("video_aspect")}: ${resizeModeShortLabel(settings.videoResizeMode)}",
+                                onClick = cycleResizeMode
+                            )
+                            SmallIconButton(
+                                icon = AppIcons.RotateScreen,
+                                description = str("rotate_screen"),
+                                onClick = { actions.toggleOrientation() }
+                            )
+                            SmallIconButton(
+                                icon = AppIcons.PictureInPicture,
+                                description = str("enter_pip"),
+                                onClick = { actions.enterPip() }
+                            )
+                            SmallIconButton(
+                                icon = AppIcons.MoreVert,
+                                description = str("more_options"),
+                                onClick = { showMoreOptions = true }
+                            )
                         }
-                        SmallIconButton(
-                            icon = AppIcons.PictureInPicture,
-                            description = str("enter_pip"),
-                            onClick = { actions.enterPip() }
-                        )
-                        SmallIconButton(
-                            icon = if (fullscreen) {
-                                AppIcons.FullscreenExit
-                            } else {
-                                AppIcons.Fullscreen
-                            },
-                            description = str("fullscreen"),
-                            onClick = { actions.setFullscreen(!fullscreen) }
-                        )
-                        SmallIconButton(
-                            icon = AppIcons.MoreVert,
-                            description = str("more_options"),
-                            onClick = { showMoreOptions = true }
-                        )
                     }
                 }
 
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                // Sleek translucent cinema bottom overlay — never covers the video with an opaque card
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .heightIn(max = (screenHeightDp * 0.62f).dp)
-                ) {
-                    Column(
-                        Modifier
-                            .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                    ) {
-                        PlayerControlsPanel(
-                            state = state,
-                            vm = vm,
-                            compact = true,
-                            onCustomStep = openCustomStep
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color(0x99000000),
+                                    Color(0xE6000000)
+                                )
+                            )
                         )
-                        PlaybackErrorCard(state = state, vm = vm)
-                    }
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    FullscreenOverlayControls(
+                        state = state,
+                        vm = vm,
+                        fullscreen = fullscreen,
+                        stepSec = settings.seekIntervalSec.coerceAtLeast(1),
+                        resizeMode = settings.videoResizeMode,
+                        onToggleFullscreen = { actions.setFullscreen(!fullscreen) },
+                        onCycleAspect = cycleResizeMode
+                    )
                 }
             }
         }
@@ -463,7 +498,7 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Clean action top bar (Back + Video-only PiP/Fullscreen + More Options)
+            // Clean action top bar (Back + Video-only Rotate/PiP/Fullscreen + More Options)
             PlayerTopBar(
                 state = state,
                 fullscreen = fullscreen,
@@ -474,14 +509,30 @@ fun PlayerScreen(
             )
 
             if (state.showVideoControls) {
-                val ratio = if (settings.videoResizeMode == ResizeModes.RATIO_4_3) 4f / 3f else 16f / 9f
+                // Adaptive cinema theater height: respects real video aspect ratio
+                // (portrait 9:16, 4:3, square, or 16:9) and gives video genuine prominence.
+                val naturalRatio = when (settings.videoResizeMode) {
+                    ResizeModes.RATIO_4_3 -> 4f / 3f
+                    ResizeModes.RATIO_16_9 -> 16f / 9f
+                    else -> if (state.videoWidth > 0 && state.videoHeight > 0) {
+                        (state.videoWidth.toFloat() / state.videoHeight.toFloat()).coerceIn(0.55f, 2.2f)
+                    } else {
+                        16f / 9f
+                    }
+                }
+                val desiredHeightDp = (screenWidthDp / naturalRatio)
+                val minVideoHeightDp = (screenHeightDp * 0.34f).coerceIn(240f, 340f)
+                val maxVideoHeightDp = (screenHeightDp * 0.56f).coerceAtLeast(minVideoHeightDp)
+                val videoHeightDp = desiredHeightDp.coerceIn(minVideoHeightDp, maxVideoHeightDp)
+
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .aspectRatio(ratio)
+                        .height(videoHeightDp.dp)
                         .background(Color.Black)
                         .pointerInput(Unit) {
                             detectTapGestures(
+                                onTap = { controlsVisible = !controlsVisible },
                                 onDoubleTap = { offset ->
                                     if (offset.x < size.width / 2f) {
                                         vm.seekByStep(false)
@@ -492,7 +543,8 @@ fun PlayerScreen(
                             )
                         }
                 ) {
-                    PlayerSurface(vm, settings.videoResizeMode, Modifier.fillMaxSize())
+                    persistentVideoSurface(settings.videoResizeMode, Modifier.fillMaxSize())
+
                     SubtitleOverlay(
                         state = state,
                         subtitleColor = settings.subtitle.textColor,
@@ -500,8 +552,78 @@ fun PlayerScreen(
                         fontScale = settings.subtitle.fontScale,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(10.dp)
+                            .padding(
+                                start = 12.dp,
+                                end = 12.dp,
+                                bottom = if (controlsVisible) 56.dp else 12.dp
+                            )
                     )
+
+                    if (controlsVisible) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color(0xCC000000))
+                                    )
+                                )
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            // Aspect ratio badge + video resolution indicator
+                            Surface(
+                                color = Color(0x99000000),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .accessibleClick(
+                                        label = "${str("video_aspect")}: ${resizeModeShortLabel(settings.videoResizeMode)}",
+                                        action = cycleResizeMode
+                                    )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        AppIcons.Aspect,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = Color.White
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        resizeModeShortLabel(settings.videoResizeMode),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CompositionLocalProvider(
+                                    androidx.compose.material3.LocalContentColor provides Color.White
+                                ) {
+                                    SmallIconButton(
+                                        icon = AppIcons.RotateScreen,
+                                        description = str("rotate_screen"),
+                                        onClick = { actions.toggleOrientation() }
+                                    )
+                                    SmallIconButton(
+                                        icon = AppIcons.Fullscreen,
+                                        description = str("fullscreen"),
+                                        onClick = { actions.setFullscreen(true) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -944,27 +1066,291 @@ private fun PlayerSurface(
     resizeMode: String,
     modifier: Modifier = Modifier
 ) {
-    AndroidView(
-        factory = { context ->
-            PlayerView(context).apply {
-                useController = false
-                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                setShutterBackgroundColor(android.graphics.Color.BLACK)
-                setKeepContentOnPlayerReset(true)
-                player = vm.player
+    val forcedRatio = when (resizeMode) {
+        ResizeModes.RATIO_16_9 -> 16f / 9f
+        ResizeModes.RATIO_4_3 -> 4f / 3f
+        else -> null
+    }
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        AndroidView(
+            factory = { context ->
+                PlayerView(context).apply {
+                    useController = false
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setKeepContentOnPlayerReset(true)
+                    player = vm.player
+                }
+            },
+            update = { view ->
+                if (view.player !== vm.player) {
+                    view.player = vm.player
+                }
+                view.resizeMode = when (resizeMode) {
+                    ResizeModes.FILL, ResizeModes.RATIO_16_9, ResizeModes.RATIO_4_3 ->
+                        AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    ResizeModes.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
+            onRelease = { view -> view.player = null },
+            modifier = if (forcedRatio != null) {
+                Modifier
+                    .fillMaxSize()
+                    .aspectRatio(forcedRatio, matchHeightConstraintsFirst = false)
+            } else {
+                Modifier.fillMaxSize()
             }
-        },
-        update = { view ->
-            view.player = vm.player
-            view.resizeMode = when (resizeMode) {
-                ResizeModes.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                ResizeModes.ZOOM -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+        )
+    }
+}
+
+@Composable
+private fun resizeModeShortLabel(mode: String): String = when (mode) {
+    ResizeModes.FILL -> str("resize_fill")
+    ResizeModes.ZOOM -> str("resize_zoom")
+    ResizeModes.RATIO_16_9 -> str("resize_16_9")
+    ResizeModes.RATIO_4_3 -> str("resize_4_3")
+    else -> str("resize_fit")
+}
+
+/**
+ * Compact, cinema-grade translucent overlay controls shown at the bottom of
+ * fullscreen/landscape video playback. Preserves every TalkBack requirement
+ * (≥48dp targets, physical-LTR 5-button transport order, accessible seek slider)
+ * while keeping >75% of the video canvas clear and unobstructed.
+ */
+@Composable
+private fun FullscreenOverlayControls(
+    state: PlayerUiState,
+    vm: PlayerViewModel,
+    fullscreen: Boolean,
+    stepSec: Int,
+    resizeMode: String,
+    onToggleFullscreen: () -> Unit,
+    onCycleAspect: () -> Unit
+) {
+    val view = LocalView.current
+    val strings = LocalStrings.current
+    val lang = strings.language
+    var dragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+    var speedExpanded by remember { mutableStateOf(false) }
+
+    val duration = state.durationMs
+    val live = duration <= 0L
+    val currentFraction = if (live) 0f else (state.positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val shownFraction = if (dragging) dragFraction else currentFraction
+    val shownPositionMs = if (live) state.positionMs else (duration * shownFraction).toLong()
+    val remainingMs = if (live) 0L else (duration - shownPositionMs).coerceAtLeast(0L)
+    val shownPercent = (shownFraction * 100f).roundToInt().coerceIn(0, 100)
+    val sliderDescription = if (live) str("live_stream") else str("seek_slider_desc", percentLabel(shownPercent))
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        // High-contrast seek slider on dark scrim
+        Slider(
+            value = shownFraction * 100f,
+            onValueChange = { value ->
+                dragging = true
+                dragFraction = (value / 100f).coerceIn(0f, 1f)
+            },
+            onValueChangeFinished = {
+                if (dragging && duration > 0L) {
+                    val targetMs = (duration * dragFraction).toLong()
+                    vm.seekTo(targetMs)
+                    val rem = (duration - targetMs).coerceAtLeast(0L)
+                    view.announceForAccessibility(
+                        strings.t(
+                            "position_announcement",
+                            TimeFormat.formatTime(targetMs),
+                            TimeFormat.formatTime(rem)
+                        )
+                    )
+                }
+                dragging = false
+            },
+            valueRange = 0f..100f,
+            enabled = !live,
+            colors = SliderDefaults.colors(
+                thumbColor = Color(0xFF38BDF8),
+                activeTrackColor = Color(0xFF38BDF8),
+                inactiveTrackColor = Color.White.copy(alpha = 0.30f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics {
+                    contentDescription = sliderDescription
+                    progressBarRangeInfo = ProgressBarRangeInfo(shownPercent.toFloat(), 0f..100f, 99)
+                    if (!live && duration > 0L) {
+                        setProgress { requestedValue ->
+                            val percent = requestedValue.coerceIn(0f, 100f).roundToInt()
+                            val targetMs = duration * percent / 100L
+                            vm.seekTo(targetMs)
+                            true
+                        }
+                    }
+                }
+        )
+
+        // Compact single-line time strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val elapsedTalkBack = "${str("time_elapsed")}: ${TimeFormat.spokenDuration(shownPositionMs, lang)}"
+            Text(
+                text = TimeFormat.formatTime(shownPositionMs),
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = elapsedTalkBack }
+            )
+            if (!live) {
+                val remTalkBack = TimeFormat.spokenRemaining(remainingMs, lang)
+                Text(
+                    text = "−${TimeFormat.formatTime(remainingMs)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF7DD3FC),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = remTalkBack }
+                )
             }
-        },
-        onRelease = { view -> view.player = null },
-        modifier = modifier
-    )
+            val totalText = if (!live) TimeFormat.formatTime(duration) else str("live_stream")
+            val totalTalkBack = if (!live) {
+                "${str("time_total")}: ${TimeFormat.spokenDuration(duration, lang)}"
+            } else {
+                str("live_stream")
+            }
+            Text(
+                text = totalText,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White.copy(alpha = 0.85f),
+                modifier = Modifier.clearAndSetSemantics { contentDescription = totalTalkBack }
+            )
+        }
+
+        // Single-row overlay control bar: Speed pill | Physical-LTR 5-button Transport | Mute + Fullscreen
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box {
+                val speedText = TimeFormat.formatSpeed(state.speed)
+                Surface(
+                    color = Color(0x88000000),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .accessibleClick("${str("playback_speed")}: $speedText", { speedExpanded = true })
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = speedText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                DropdownMenu(
+                    expanded = speedExpanded,
+                    onDismissRequest = { speedExpanded = false }
+                ) {
+                    SPEED_PRESETS.forEach { option ->
+                        val label = TimeFormat.formatSpeed(option)
+                        val isSelected = abs(state.speed - option) < 0.01f
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    label,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            onClick = {
+                                speedExpanded = false
+                                vm.setSpeed(option)
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Physical LTR transport controls (Previous | Rewind | Play/Pause | Forward | Next)
+            CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Ltr,
+                androidx.compose.material3.LocalContentColor provides Color.White
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    SmallIconButton(
+                        icon = AppIcons.Previous,
+                        description = str("previous"),
+                        onClick = { vm.previous() }
+                    )
+                    SmallIconButton(
+                        icon = AppIcons.Rewind,
+                        description = rewindStepLabel(stepSec),
+                        onClick = { vm.seekBySeconds(stepSec, false) }
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF38BDF8),
+                        contentColor = Color(0xFF002438)
+                    ) {
+                        SmallIconButton(
+                            icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                            description = if (state.isPlaying) str("pause") else str("play"),
+                            onClick = { vm.togglePlayPause() }
+                        )
+                    }
+                    SmallIconButton(
+                        icon = AppIcons.Forward,
+                        description = forwardStepLabel(stepSec),
+                        onClick = { vm.seekBySeconds(stepSec, true) }
+                    )
+                    SmallIconButton(
+                        icon = AppIcons.Next,
+                        description = str("next"),
+                        onClick = { vm.next() }
+                    )
+                }
+            }
+
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides Color.White
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SmallIconButton(
+                        icon = if (state.volume <= 0.001f) AppIcons.VolumeOff else AppIcons.Volume,
+                        description = if (state.volume <= 0.001f) str("unmute") else str("mute"),
+                        onClick = { vm.toggleMute() }
+                    )
+                    SmallIconButton(
+                        icon = if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
+                        description = str("fullscreen"),
+                        onClick = onToggleFullscreen
+                    )
+                }
+            }
+        }
+
+        PlaybackErrorCard(state = state, vm = vm)
+    }
 }
 
 /**

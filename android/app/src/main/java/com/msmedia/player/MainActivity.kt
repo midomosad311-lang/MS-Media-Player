@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
@@ -49,8 +50,15 @@ class MainActivity : ComponentActivity() {
     private val selectedTab: Int get() = backStack.lastOrNull() ?: Tabs.HOME
     private var fullscreenEnabled by mutableStateOf(false)
     private var pipMode by mutableStateOf(false)
+    private var initialSearchModeYouTube by mutableStateOf(false)
 
     private fun navigateTo(tab: Int) {
+        if (tab != Tabs.PLAYER && fullscreenEnabled) {
+            setFullscreenMode(false)
+        }
+        if (tab != Tabs.SEARCH) {
+            initialSearchModeYouTube = false
+        }
         if (tab == Tabs.HOME) {
             backStack = listOf(Tabs.HOME)
             return
@@ -60,6 +68,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navigateBack() {
+        if (fullscreenEnabled) {
+            setFullscreenMode(false)
+            return
+        }
+        initialSearchModeYouTube = false
         backStack = if (backStack.size > 1) {
             backStack.dropLast(1)
         } else {
@@ -127,7 +140,9 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val mediaPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            viewModel.refreshMediaLibrary()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,7 +169,8 @@ class MainActivity : ComponentActivity() {
                 onTabSelected = ::navigateTo,
                 onNavigateBack = ::navigateBack,
                 fullscreen = fullscreenEnabled,
-                pipMode = pipMode
+                pipMode = pipMode,
+                startSearchOnYouTube = initialSearchModeYouTube
             )
         }
     }
@@ -232,6 +248,7 @@ class MainActivity : ComponentActivity() {
             createDocumentLauncher.launch("text/csv" to "msmedia-history.csv")
         },
         openPermissions = { openAppSettings() },
+        requestMediaPermission = { requestMediaPermissionIfNeeded() },
         shareText = { text ->
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
@@ -241,10 +258,25 @@ class MainActivity : ComponentActivity() {
             } catch (_: Throwable) {
             }
         },
+        openExternalUrl = { url ->
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Throwable) {
+            }
+        },
         enterPip = { enterPip() },
         requestTab = { navigateTo(it) },
+        openYouTubeSearch = {
+            initialSearchModeYouTube = true
+            navigateTo(Tabs.SEARCH)
+        },
         navigateBack = { navigateBack() },
-        setFullscreen = { setFullscreenMode(it) }
+        setFullscreen = { setFullscreenMode(it) },
+        toggleOrientation = { toggleScreenOrientation() }
     )
 
     private fun handleCreatedDocument(uri: Uri?) {
@@ -272,8 +304,25 @@ class MainActivity : ComponentActivity() {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
+            val state = viewModel.state.value
+            val isPortraitVideo = state.videoHeight > 0 && state.videoWidth > 0 &&
+                state.videoHeight > state.videoWidth
+            if (!isPortraitVideo &&
+                resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+            ) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    private fun toggleScreenOrientation() {
+        requestedOrientation = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
     }
 
@@ -282,13 +331,19 @@ class MainActivity : ComponentActivity() {
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) return
         // Picture-in-picture is a video-only feature.
-        if (!viewModel.state.value.showVideoControls) return
+        val state = viewModel.state.value
+        if (!state.showVideoControls) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val ratio = if (viewModel.state.value.showVideoControls) {
-                    Rational(16, 9)
+                val ratio = if (state.videoWidth > 0 && state.videoHeight > 0) {
+                    val raw = state.videoWidth.toFloat() / state.videoHeight.toFloat()
+                    when {
+                        raw > 2.35f -> Rational(235, 100)
+                        raw < 0.45f -> Rational(45, 100)
+                        else -> Rational(state.videoWidth, state.videoHeight)
+                    }
                 } else {
-                    Rational(1, 1)
+                    Rational(16, 9)
                 }
                 enterPictureInPictureMode(
                     PictureInPictureParams.Builder()

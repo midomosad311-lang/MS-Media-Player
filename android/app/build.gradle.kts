@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val appVersionName = "4.0"
+val appVersionName = "4.1"
 
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
@@ -19,6 +19,9 @@ fun signingProp(propKey: String, envKey: String): String? =
     System.getenv(envKey)?.takeIf { it.isNotBlank() }
         ?: localProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
 
+fun escapedBuildConfigString(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.msmedia.player"
     compileSdk = 36
@@ -27,9 +30,11 @@ android {
         applicationId = "com.msmedia.player"
         minSdk = 24
         targetSdk = 36
-        versionCode = 40
+        versionCode = 41
         versionName = appVersionName
         vectorDrawables.useSupportLibrary = true
+        val ytApiKey = signingProp("msmp.youtube.apiKey", "MSMP_YOUTUBE_API_KEY").orEmpty()
+        buildConfigField("String", "YOUTUBE_API_KEY", escapedBuildConfigString(ytApiKey))
     }
 
     androidResources {

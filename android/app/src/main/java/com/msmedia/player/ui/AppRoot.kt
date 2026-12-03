@@ -9,14 +9,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +45,7 @@ import com.msmedia.player.data.AppSettings
 import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.i18n.Strings
 import com.msmedia.player.playback.PlayerViewModel
+import com.msmedia.player.ui.components.AppIcons
 import com.msmedia.player.ui.components.MiniPlayer
 import com.msmedia.player.ui.components.RestoreDialog
 import com.msmedia.player.ui.components.accessibleActionSemantics
@@ -52,6 +54,7 @@ import com.msmedia.player.ui.components.str
 import com.msmedia.player.ui.screens.AboutScreen
 import com.msmedia.player.ui.screens.HistoryScreen
 import com.msmedia.player.ui.screens.HomeScreen
+import com.msmedia.player.ui.screens.LibraryScreen
 import com.msmedia.player.ui.screens.PlayerScreen
 import com.msmedia.player.ui.screens.PlaylistsScreen
 import com.msmedia.player.ui.screens.SearchScreen
@@ -69,7 +72,8 @@ fun AppRoot(
     onTabSelected: (Int) -> Unit,
     onNavigateBack: () -> Unit,
     fullscreen: Boolean,
-    pipMode: Boolean
+    pipMode: Boolean,
+    startSearchOnYouTube: Boolean = false
 ) {
     MSMediaTheme(settings.theme) {
         CompositionLocalProvider(
@@ -83,6 +87,7 @@ fun AppRoot(
             }
         ) {
             val state by vm.state.collectAsStateWithLifecycle()
+            val artwork by vm.artwork.collectAsStateWithLifecycle()
             val message by vm.message.collectAsStateWithLifecycle()
             val resumePrompt by vm.resumePrompt.collectAsStateWithLifecycle()
             val restorePrompt by vm.restorePrompt.collectAsStateWithLifecycle()
@@ -90,13 +95,9 @@ fun AppRoot(
             val stateHolder = rememberSaveableStateHolder()
             val rootView = LocalView.current
 
-            val showMainNav = !fullscreen && selectedTab == Tabs.HOME
-            val showMiniPlayer = !fullscreen && state.hasMedia && (
-                selectedTab == Tabs.HOME ||
-                    selectedTab == Tabs.PLAYLISTS ||
-                    selectedTab == Tabs.HISTORY ||
-                    selectedTab == Tabs.SEARCH
-                )
+            // Persistent bottom navigation across all primary destinations (hidden only in Player/fullscreen)
+            val showMainNav = !fullscreen && selectedTab != Tabs.PLAYER
+            val showMiniPlayer = !fullscreen && state.hasMedia && selectedTab != Tabs.PLAYER
 
             LaunchedEffect(message?.id) {
                 val current = message ?: return@LaunchedEffect
@@ -152,7 +153,8 @@ fun AppRoot(
                                     onOpen = { onTabSelected(Tabs.PLAYER) },
                                     onPlayPause = { vm.togglePlayPause() },
                                     onNext = { vm.next() },
-                                    onStop = { vm.stop() }
+                                    onStop = { vm.stop() },
+                                    artwork = artwork
                                 )
                             }
                             if (showMainNav) {
@@ -170,6 +172,7 @@ fun AppRoot(
                     stateHolder.SaveableStateProvider(key = selectedTab) {
                         when (selectedTab) {
                             Tabs.HOME -> HomeScreen(vm = vm, state = state, innerPadding = padding)
+                            Tabs.LIBRARY -> LibraryScreen(vm = vm, innerPadding = padding)
                             Tabs.PLAYER -> PlayerScreen(
                                 vm = vm,
                                 state = state,
@@ -190,7 +193,8 @@ fun AppRoot(
                             Tabs.SEARCH -> SearchScreen(
                                 vm = vm,
                                 state = state,
-                                innerPadding = padding
+                                innerPadding = padding,
+                                startOnYouTube = startSearchOnYouTube
                             )
                             Tabs.HISTORY -> HistoryScreen(
                                 vm = vm,
@@ -263,36 +267,52 @@ private data class TabItem(val index: Int, val label: String, val icon: ImageVec
 private fun AppBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val items = listOf(
         TabItem(Tabs.HOME, str("nav_home"), Icons.Default.Home),
-        TabItem(Tabs.PLAYER, str("nav_player"), Icons.Default.PlayArrow),
+        TabItem(Tabs.LIBRARY, str("nav_library"), AppIcons.Library),
         TabItem(Tabs.PLAYLISTS, str("nav_playlists"), Icons.AutoMirrored.Filled.List),
+        TabItem(Tabs.SEARCH, str("search_title"), AppIcons.Search),
         TabItem(Tabs.SETTINGS, str("nav_settings"), Icons.Default.Settings)
     )
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        items.forEach { item ->
-            val selectTab = hapticClick { onTabSelected(item.index) }
-            NavigationBarItem(
-                selected = selectedTab == item.index,
-                onClick = selectTab,
-                modifier = Modifier.accessibleActionSemantics(
-                    label = item.label,
-                    action = selectTab,
-                    role = Role.Tab,
-                    selected = selectedTab == item.index
-                ),
-                icon = {
-                    Icon(
-                        item.icon,
-                        contentDescription = null
-                    )
-                },
-                label = {
-                    Text(
-                        item.label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            )
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        NavigationBar(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 0.dp
+        ) {
+            items.forEach { item ->
+                val isSelected = selectedTab == item.index
+                val selectTab = hapticClick { onTabSelected(item.index) }
+                NavigationBarItem(
+                    selected = isSelected,
+                    onClick = selectTab,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.accessibleActionSemantics(
+                        label = item.label,
+                        action = selectTab,
+                        role = Role.Tab,
+                        selected = isSelected
+                    ),
+                    icon = {
+                        Icon(
+                            item.icon,
+                            contentDescription = null
+                        )
+                    },
+                    label = {
+                        Text(
+                            item.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                )
+            }
         }
     }
 }

@@ -15,6 +15,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -163,10 +164,14 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
+                // Route all speed/time-stretching consistently through Media3's
+                // SonicAudioProcessor in 16-bit PCM (with pitch preserved at 1.0f)
+                // instead of platform AudioTrack.setPlaybackParams which varies
+                // across Android OEMs and conflicts with custom audio processors.
                 return DefaultAudioSink.Builder(context)
                     .setAudioProcessors(arrayOf(delayProcessor))
-                    .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setEnableFloatOutput(false)
+                    .setEnableAudioTrackPlaybackParams(false)
                     .build()
             }
         }
@@ -257,7 +262,10 @@ class PlaybackService : MediaSessionService() {
         player.pauseAtEndOfMediaItems = !settings.autoplayNext
         if (initial) {
             player.volume = (settings.defaultVolume.coerceIn(0, 100) / 100f)
-            player.setPlaybackSpeed(settings.defaultSpeed.coerceIn(0.25f, 4f))
+            player.playbackParameters = PlaybackParameters(
+                settings.defaultSpeed.coerceIn(0.25f, 4f),
+                1.0f
+            )
         }
     }
 

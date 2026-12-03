@@ -1,15 +1,22 @@
 package com.msmedia.player.ui.components
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -25,8 +35,9 @@ import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.util.TimeFormat
 
 /**
- * Persistent compact controller shown above the bottom navigation on Home
- * and library screens while media is active.
+ * Persistent compact controller docked cleanly above the bottom navigation
+ * while media is loaded. Displays embedded artwork when available, live
+ * progress, and accessible playback controls.
  */
 @Composable
 fun MiniPlayer(
@@ -34,12 +45,17 @@ fun MiniPlayer(
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
-    onStop: () -> Unit
+    onStop: () -> Unit,
+    artwork: Bitmap? = null
 ) {
     val current = state.current ?: return
     val playbackStateText = if (state.isPlaying) str("state_playing") else str("state_paused")
     val openLabel = "${str("mini_player")}: ${current.displayTitle}, $playbackStateText"
     val timeSummary = buildString {
+        if (state.artist.isNotBlank()) {
+            append(state.artist)
+            append(" · ")
+        }
         append(TimeFormat.formatTime(state.positionMs))
         if (state.durationMs > 0L) {
             append(" / ")
@@ -51,12 +67,12 @@ fun MiniPlayer(
         }
     }
     Surface(
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        shadowElevation = 8.dp,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val fraction = if (state.durationMs > 0L) {
                 (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
             } else {
@@ -64,15 +80,17 @@ fun MiniPlayer(
             }
             LinearProgressIndicator(
                 progress = { fraction },
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
+                    .height(2.5.dp)
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val openAction = hapticClick(onOpen)
@@ -83,20 +101,30 @@ fun MiniPlayer(
                         .accessibleClick(openLabel, openAction),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(12.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            if (state.showVideoControls) AppIcons.Video else AppIcons.Headphones,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(8.dp)
-                                .size(22.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        if (artwork != null) {
+                            Image(
+                                bitmap = artwork.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                if (state.showVideoControls) AppIcons.Video else AppIcons.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
                             current.displayTitle,
@@ -118,11 +146,18 @@ fun MiniPlayer(
                         )
                     }
                 }
-                SmallIconButton(
-                    icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
-                    description = if (state.isPlaying) str("pause") else str("play"),
-                    onClick = onPlayPause
-                )
+                Spacer(Modifier.width(4.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    SmallIconButton(
+                        icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
+                        description = if (state.isPlaying) str("pause") else str("play"),
+                        onClick = onPlayPause
+                    )
+                }
                 SmallIconButton(
                     icon = AppIcons.Next,
                     description = str("next"),
