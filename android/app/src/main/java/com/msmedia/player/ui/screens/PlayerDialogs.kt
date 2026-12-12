@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +52,7 @@ import com.msmedia.player.data.Bookmark
 import com.msmedia.player.data.SleepTimerSettings
 import com.msmedia.player.data.SubtitleSettings
 import com.msmedia.player.data.SubtitleSyncModes
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.subtitles.SubtitleExportFormat
@@ -67,9 +70,10 @@ import com.msmedia.player.ui.components.SwitchRow
 import com.msmedia.player.ui.components.accessibleClick
 import com.msmedia.player.ui.components.formatSecondsShort
 import com.msmedia.player.ui.components.hapticClick
+import com.msmedia.player.ui.components.itemsCountLabel
+import com.msmedia.player.ui.components.localizedColorName
 import com.msmedia.player.ui.components.offsetLabel
 import com.msmedia.player.ui.components.parseColor
-import com.msmedia.player.ui.components.itemsCountLabel
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.util.TimeFormat
 import kotlin.math.roundToInt
@@ -91,6 +95,7 @@ internal fun SleepTimerDialog(
     fun apply(minutes: Int) {
         onSet(minutes, fadeEnabled, fadeSeconds.roundToInt(), stopAfterCurrent)
     }
+    val lang = LocalStrings.current.language
     val remaining = if (state.sleepEndsAt > 0) {
         (state.sleepEndsAt - System.currentTimeMillis()).coerceAtLeast(0L)
     } else {
@@ -99,7 +104,7 @@ internal fun SleepTimerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("sleep_timer")) },
+        title = { Text(str("sleep_timer"), modifier = Modifier.semantics { heading() }) },
         text = {
             val largeFont = LocalDensity.current.fontScale >= 1.5f
             Column(
@@ -108,10 +113,12 @@ internal fun SleepTimerDialog(
                     .verticalScroll(rememberScrollState())
             ) {
                 if (remaining > 0) {
+                    val spokenRem = str("sleep_remaining", TimeFormat.spokenDuration(remaining, lang))
                     Text(
                         str("sleep_remaining", TimeFormat.formatTime(remaining)),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = spokenRem }
                     )
                     Spacer(Modifier.height(8.dp))
                 }
@@ -124,6 +131,7 @@ internal fun SleepTimerDialog(
                     SelectableChip(
                         label = str("sleep_off"),
                         selected = !state.sleepActive,
+                        role = Role.RadioButton,
                         onClick = {
                             apply(0)
                             onDismiss()
@@ -133,6 +141,7 @@ internal fun SleepTimerDialog(
                         SelectableChip(
                             label = str("sleep_$minutes").ifBlank { "$minutes min" },
                             selected = state.sleepActive && state.sleepMinutes == minutes,
+                            role = Role.RadioButton,
                             onClick = {
                                 apply(minutes)
                                 onDismiss()
@@ -239,7 +248,7 @@ internal fun SleepTimerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 }
@@ -259,10 +268,13 @@ internal fun SubtitlesDialog(
     var showSyncChoice by remember { mutableStateOf(false) }
     var showEncodingChoice by remember { mutableStateOf(false) }
     var offsetDraft by remember(subtitle.offsetMs) { mutableStateOf(subtitle.offsetMs) }
+    val stepLabel = "${formatSecondsShort(100)} ${str("seconds_short")}"
+    val decreaseOffsetDesc = str("decrease_subtitle_offset", stepLabel)
+    val increaseOffsetDesc = str("increase_subtitle_offset", stepLabel)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("subtitles")) },
+        title = { Text(str("subtitles"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier
@@ -293,7 +305,10 @@ internal fun SubtitlesDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(onClick = { vm.clearSubtitle() }) {
+                        TextButton(
+                            onClick = { vm.clearSubtitle() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
                             Text(str("clear"))
                         }
                     }
@@ -338,7 +353,10 @@ internal fun SubtitlesDialog(
                         steps = 9,
                         onValueChange = { vm.setSubtitleTtsVolume(it) }
                     )
-                    TextButton(onClick = { vm.testSubtitleTts() }) {
+                    TextButton(
+                        onClick = { vm.testSubtitleTts() },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text(str("tts_test"))
                     }
                     Text(
@@ -368,18 +386,28 @@ internal fun SubtitlesDialog(
                             offsetDraft = (offsetDraft - 100).coerceIn(-10_000L, 10_000L)
                             vm.setSubtitleOffset(offsetDraft)
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = decreaseOffsetDesc }
                     ) {
-                        Text("−${formatSecondsShort(100)} ${str("seconds_short")}")
+                        Text(
+                            "−$stepLabel",
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
                     }
                     TextButton(
                         onClick = {
                             offsetDraft = (offsetDraft + 100).coerceIn(-10_000L, 10_000L)
                             vm.setSubtitleOffset(offsetDraft)
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = increaseOffsetDesc }
                     ) {
-                        Text("+${formatSecondsShort(100)} ${str("seconds_short")}")
+                        Text(
+                            "+$stepLabel",
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
                     }
                     TextButton(
                         onClick = {
@@ -399,11 +427,12 @@ internal fun SubtitlesDialog(
                 )
 
                 val openTextPalette = hapticClick { showTextPalette = true }
+                val textColorName = localizedColorName(subtitle.textColor)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .accessibleClick("${str("subtitle_color")}: ${subtitle.textColor}", openTextPalette)
+                        .accessibleClick("${str("subtitle_color")}: $textColorName", openTextPalette)
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -421,11 +450,12 @@ internal fun SubtitlesDialog(
                     ) {}
                 }
                 val openBgPalette = hapticClick { showBackgroundPalette = true }
+                val bgColorName = localizedColorName(subtitle.backgroundColor)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .accessibleClick("${str("subtitle_background")}: ${subtitle.backgroundColor}", openBgPalette)
+                        .accessibleClick("${str("subtitle_background")}: $bgColorName", openBgPalette)
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -484,7 +514,8 @@ internal fun SubtitlesDialog(
                     Text(
                         str("export_subtitles"),
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Row(
                         Modifier
@@ -493,8 +524,14 @@ internal fun SubtitlesDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         SubtitleExportFormat.entries.forEach { format ->
+                            val exportLabel = when (format) {
+                                SubtitleExportFormat.TXT -> str("export_txt")
+                                SubtitleExportFormat.SRT -> str("export_srt")
+                                SubtitleExportFormat.DOCX -> str("export_docx")
+                                SubtitleExportFormat.PDF -> str("export_pdf")
+                            }
                             SelectableChip(
-                                label = format.name,
+                                label = exportLabel,
                                 selected = false,
                                 onClick = {
                                     val base = state.subtitleName.ifBlank {
@@ -509,7 +546,7 @@ internal fun SubtitlesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 
@@ -564,22 +601,28 @@ internal fun BookmarksDialog(
 ) {
     var showAdd by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Bookmark?>(null) }
+    val lang = LocalStrings.current.language
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("bookmarks")) },
+        title = { Text(str("bookmarks"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier
                     .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
             ) {
+                val spokenPos = "${str("now_playing")}: ${TimeFormat.spokenDuration(state.positionMs, lang)}"
                 Text(
                     "${str("now_playing")}: ${TimeFormat.formatTime(state.positionMs)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = spokenPos }
                 )
-                TextButton(onClick = { showAdd = true }) {
+                TextButton(
+                    onClick = { showAdd = true },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(str("add_bookmark"))
                 }
                 if (bookmarks.isEmpty()) {
@@ -590,6 +633,7 @@ internal fun BookmarksDialog(
                     )
                 } else {
                     bookmarks.forEach { bookmark ->
+                        val spokenBookmarkTime = TimeFormat.spokenDuration(bookmark.positionMs, lang)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -605,7 +649,8 @@ internal fun BookmarksDialog(
                             Text(
                                 TimeFormat.formatTime(bookmark.positionMs),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clearAndSetSemantics { contentDescription = spokenBookmarkTime }
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -614,7 +659,7 @@ internal fun BookmarksDialog(
                             ) {
                                 SmallIconButton(
                                     icon = AppIcons.PlayArrow,
-                                    description = "${str("jump_to")}: ${bookmark.name}",
+                                    description = "${str("jump_to")}: ${bookmark.name}, $spokenBookmarkTime",
                                     onClick = {
                                         vm.seekTo(bookmark.positionMs)
                                         onDismiss()
@@ -637,7 +682,7 @@ internal fun BookmarksDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 
@@ -678,7 +723,7 @@ internal fun TracksDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("tracks")) },
+        title = { Text(str("tracks"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier
@@ -733,7 +778,7 @@ internal fun TracksDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 }
@@ -766,18 +811,32 @@ internal fun AbLoopDialog(
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val lang = LocalStrings.current.language
+    val pointALabel = str("ab_point_a")
+    val pointBLabel = str("ab_point_b")
+    val notSetLabel = str("ab_not_set")
+    val hasA = state.abA > 0L
+    val hasB = state.abB > 0L
+    val pointADisplay = if (hasA) TimeFormat.formatTime(state.abA) else notSetLabel
+    val pointBDisplay = if (hasB) TimeFormat.formatTime(state.abB) else notSetLabel
+    val pointASpoken = "$pointALabel: " + if (hasA) TimeFormat.spokenDuration(state.abA, lang) else notSetLabel
+    val pointBSpoken = "$pointBLabel: " + if (hasB) TimeFormat.spokenDuration(state.abB, lang) else notSetLabel
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("ab_loop")) },
+        title = { Text(str("ab_loop"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "A: " + if (state.abA > 0) TimeFormat.formatTime(state.abA) else "—",
-                    style = MaterialTheme.typography.bodyLarge
+                    "$pointALabel: $pointADisplay",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = pointASpoken }
                 )
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    "B: " + if (state.abB > 0) TimeFormat.formatTime(state.abB) else "—",
-                    style = MaterialTheme.typography.bodyLarge
+                    "$pointBLabel: $pointBDisplay",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = pointBSpoken }
                 )
                 Spacer(Modifier.height(10.dp))
                 Button(
@@ -796,6 +855,7 @@ internal fun AbLoopDialog(
                 Spacer(Modifier.height(8.dp))
                 TextButton(
                     onClick = onClear,
+                    enabled = hasA || hasB,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -803,7 +863,7 @@ internal fun AbLoopDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 }

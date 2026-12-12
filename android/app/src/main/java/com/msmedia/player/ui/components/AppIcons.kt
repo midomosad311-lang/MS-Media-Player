@@ -439,10 +439,52 @@ object AppIcons {
         moveTo(9.5f, 7.8f); lineTo(16.8f, 12f); lineTo(9.5f, 16.2f); close()
     }
 
-    val Library = stroke("Library") {
-        moveTo(4f, 6f); lineTo(4f, 19f); lineTo(18f, 19f)
-        moveTo(8f, 4f); lineTo(20f, 4f); lineTo(20f, 16f); lineTo(8f, 16f); close()
-        moveTo(12.5f, 7.8f); lineTo(16.5f, 10f); lineTo(12.5f, 12.2f); close()
+    /** Crisp stacked media-library silhouette with cutout play emblem. */
+    val Library = evenOddVector("Library") {
+        // Top stacked shelf bar
+        moveTo(6f, 3f); lineTo(18f, 3f)
+        curveTo(18.8f, 3f, 19.5f, 3.7f, 19.5f, 4.5f)
+        curveTo(19.5f, 5.3f, 18.8f, 6f, 18f, 6f)
+        lineTo(6f, 6f)
+        curveTo(5.2f, 6f, 4.5f, 5.3f, 4.5f, 4.5f)
+        curveTo(4.5f, 3.7f, 5.2f, 3f, 6f, 3f); close()
+        // Main rounded library card
+        moveTo(5f, 7.5f); lineTo(19f, 7.5f)
+        curveTo(20.66f, 7.5f, 22f, 8.84f, 22f, 10.5f)
+        lineTo(22f, 18f)
+        curveTo(22f, 19.66f, 20.66f, 21f, 19f, 21f)
+        lineTo(5f, 21f)
+        curveTo(3.34f, 21f, 2f, 19.66f, 2f, 18f)
+        lineTo(2f, 10.5f)
+        curveTo(2f, 8.84f, 3.34f, 7.5f, 5f, 7.5f); close()
+        // Cutout play triangle centered inside the library card
+        moveTo(10f, 11.2f); lineTo(16f, 14.25f); lineTo(10f, 17.3f); close()
+    }
+
+    /** Organized media-sources explorer icon for "Browse Media". */
+    val BrowseMedia = evenOddVector("BrowseMedia") {
+        // Folder base silhouette with cutout play badge
+        moveTo(3f, 6f); lineTo(9.5f, 6f); lineTo(11.5f, 8.5f); lineTo(20f, 8.5f)
+        curveTo(21.1f, 8.5f, 22f, 9.4f, 22f, 10.5f)
+        lineTo(22f, 18.5f)
+        curveTo(22f, 19.6f, 21.1f, 20.5f, 20f, 20.5f)
+        lineTo(4f, 20.5f)
+        curveTo(2.9f, 20.5f, 2f, 19.6f, 2f, 18.5f)
+        lineTo(2f, 7f)
+        curveTo(2f, 6.45f, 2.45f, 6f, 3f, 6f); close()
+        // Cutout play triangle
+        moveTo(10f, 11.5f); lineTo(15.6f, 14.5f); lineTo(10f, 17.5f); close()
+    }
+
+    /** Resume-progress icon for "Incomplete Content". */
+    val Incomplete = stroke("Incomplete") {
+        moveTo(12f, 3.5f)
+        curveTo(16.7f, 3.5f, 20.5f, 7.3f, 20.5f, 12f)
+        curveTo(20.5f, 16.7f, 16.7f, 20.5f, 12f, 20.5f)
+        curveTo(8.1f, 20.5f, 4.8f, 17.8f, 3.8f, 14.2f)
+        moveTo(3.5f, 9.8f)
+        curveTo(4.2f, 6.9f, 6.5f, 4.6f, 9.4f, 3.8f)
+        moveTo(10f, 8.8f); lineTo(15.6f, 12f); lineTo(10f, 15.2f); close()
     }
 
     val MusicNote = stroke("MusicNote") {

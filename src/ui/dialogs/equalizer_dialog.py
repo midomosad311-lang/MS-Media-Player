@@ -36,17 +36,35 @@ class EqualizerDialog(QDialog):
         self.enabled_check.toggled.connect(self._on_enabled_changed)
         layout.addWidget(self.enabled_check)
 
-        # Preset
+        # Preset (canonical VLC preset names paired with localized labels)
         preset_layout = QHBoxLayout()
         preset_layout.addWidget(QLabel(self.tr("Preset:")))
         self.preset_combo = QComboBox()
-        self.preset_combo.addItems([
-            self.tr("Flat"), self.tr("Classical"), self.tr("Club"), self.tr("Dance"), self.tr("Full Bass"),
-            self.tr("Full Bass & Treble"), self.tr("Full Treble"), self.tr("Headphones"),
-            self.tr("Large Hall"), self.tr("Live"), self.tr("Party"), self.tr("Pop"), self.tr("Reggae"),
-            self.tr("Rock"), self.tr("Ska"), self.tr("Soft"), self.tr("Techno"), self.tr("Custom")
-        ])
-        self.preset_combo.currentTextChanged.connect(self._on_preset_changed)
+        self.preset_combo.setAccessibleName(self.tr("Equalizer Preset"))
+        self._preset_entries = [
+            ("Flat", self.tr("Flat")),
+            ("Classical", self.tr("Classical")),
+            ("Club", self.tr("Club")),
+            ("Dance", self.tr("Dance")),
+            ("Full bass", self.tr("Full Bass")),
+            ("Full bass and treble", self.tr("Full Bass & Treble")),
+            ("Full treble", self.tr("Full Treble")),
+            ("Headphones", self.tr("Headphones")),
+            ("Large Hall", self.tr("Large Hall")),
+            ("Live", self.tr("Live")),
+            ("Party", self.tr("Party")),
+            ("Pop", self.tr("Pop")),
+            ("Reggae", self.tr("Reggae")),
+            ("Rock", self.tr("Rock")),
+            ("Ska", self.tr("Ska")),
+            ("Soft", self.tr("Soft")),
+            ("Soft rock", self.tr("Soft Rock")),
+            ("Techno", self.tr("Techno")),
+            ("Custom", self.tr("Custom")),
+        ]
+        for canonical, label in self._preset_entries:
+            self.preset_combo.addItem(label, canonical)
+        self.preset_combo.currentIndexChanged.connect(self._on_preset_index_changed)
         preset_layout.addWidget(self.preset_combo)
         layout.addLayout(preset_layout)
 
@@ -54,6 +72,7 @@ class EqualizerDialog(QDialog):
         preamp_layout = QHBoxLayout()
         preamp_layout.addWidget(QLabel(self.tr("Preamp:")))
         self.preamp_slider = QSlider(Qt.Horizontal)
+        self.preamp_slider.setAccessibleName(self.tr("Preamp"))
         self.preamp_slider.setRange(-20, 20)
         self.preamp_slider.setValue(0)
         self.preamp_slider.setTickPosition(QSlider.TicksBelow)
@@ -85,6 +104,7 @@ class EqualizerDialog(QDialog):
 
             # Slider
             slider = QSlider(Qt.Vertical)
+            slider.setAccessibleName(f"{freq} {unit}")
             slider.setRange(-20, 20)
             slider.setValue(0)
             slider.setTickPosition(QSlider.TicksBothSides)
@@ -136,17 +156,37 @@ class EqualizerDialog(QDialog):
     def _load_settings(self):
         """Load equalizer settings"""
         eq_settings = self.settings.get_equalizer_settings()
-        self.enabled_check.setChecked(eq_settings.get("enabled", False))
-        preset = eq_settings.get("preset", "Flat")
-        index = self.preset_combo.findText(preset)
-        if index >= 0:
-            self.preset_combo.setCurrentIndex(index)
+        enabled = bool(eq_settings.get("enabled", False))
+        self.enabled_check.blockSignals(True)
+        self.enabled_check.setChecked(enabled)
+        self.enabled_check.blockSignals(False)
+        self._on_enabled_changed(enabled)
+
+        preset = str(eq_settings.get("preset", "Flat"))
+        idx = -1
+        for i in range(self.preset_combo.count()):
+            data = str(self.preset_combo.itemData(i) or "")
+            if data.lower() == preset.lower() or self.preset_combo.itemText(i).lower() == preset.lower():
+                idx = i
+                break
+        if idx >= 0:
+            self.preset_combo.blockSignals(True)
+            self.preset_combo.setCurrentIndex(idx)
+            self.preset_combo.blockSignals(False)
+
+        preamp = int(eq_settings.get("preamp", 0))
+        self.preamp_slider.blockSignals(True)
+        self.preamp_slider.setValue(preamp)
+        self.preamp_slider.blockSignals(False)
+        self.preamp_label.setText(f"{preamp} dB")
 
         bands = eq_settings.get("bands", [0] * 10)
         for i, value in enumerate(bands):
             if i < len(self.bands):
-                self.bands[i]["slider"].setValue(value)
-                self.bands[i]["value_label"].setText(f"{value} dB")
+                self.bands[i]["slider"].blockSignals(True)
+                self.bands[i]["slider"].setValue(int(value))
+                self.bands[i]["slider"].blockSignals(False)
+                self.bands[i]["value_label"].setText(f"{int(value)} dB")
 
     def _on_enabled_changed(self, enabled: bool):
         """Handle enable/disable"""
@@ -156,28 +196,28 @@ class EqualizerDialog(QDialog):
         self.preamp_slider.setEnabled(enabled)
         self.preset_combo.setEnabled(enabled)
 
-    def _on_preset_changed(self, preset: str):
-        """Handle preset change"""
-        if preset == self.tr("Custom"):
+    def _on_preset_index_changed(self, index: int):
+        """Handle preset change using real libVLC presets."""
+        canonical = self.preset_combo.itemData(index)
+        if not canonical or canonical == "Custom":
             return
-
-        try:
-            import vlc
-            presets = vlc.AudioEqualizer.get_preset_names()
-            if preset in presets:
-                self.media_engine.set_equalizer_preset(preset)
-                # Update sliders
-                for i in range(10):
-                    value = self.media_engine.get_equalizer_band(i)
-                    self.bands[i]["slider"].setValue(int(value))
-                    self.bands[i]["value_label"].setText(f"{int(value)} dB")
-        except:
-            pass
+        if self.media_engine.set_equalizer_preset(canonical):
+            preamp = int(round(self.media_engine.get_equalizer_preamp()))
+            self.preamp_slider.blockSignals(True)
+            self.preamp_slider.setValue(preamp)
+            self.preamp_slider.blockSignals(False)
+            self.preamp_label.setText(f"{preamp} dB")
+            for i in range(min(10, len(self.bands))):
+                value = int(round(self.media_engine.get_equalizer_band(i)))
+                self.bands[i]["slider"].blockSignals(True)
+                self.bands[i]["slider"].setValue(value)
+                self.bands[i]["slider"].blockSignals(False)
+                self.bands[i]["value_label"].setText(f"{value} dB")
 
     def _on_preamp_changed(self, value: int):
         """Handle preamp change"""
         self.preamp_label.setText(f"{value} dB")
-        # Apply preamp (would need VLC support)
+        self.media_engine.set_equalizer_preamp(float(value))
 
     def _on_band_changed(self, index: int, value: int):
         """Handle band change"""
@@ -186,25 +226,29 @@ class EqualizerDialog(QDialog):
 
     def _reset_bands(self):
         """Reset all bands to 0"""
-        for band in self.bands:
+        for i, band in enumerate(self.bands):
             band["slider"].setValue(0)
             band["value_label"].setText("0 dB")
         self.preamp_slider.setValue(0)
         self.preamp_label.setText("0 dB")
-        self.preset_combo.setCurrentText(self.tr("Custom"))
+        custom_idx = self.preset_combo.findData("Custom")
+        if custom_idx >= 0:
+            self.preset_combo.setCurrentIndex(custom_idx)
 
     def _set_flat(self):
         """Set flat response"""
         self._reset_bands()
-        self.preset_combo.setCurrentText(self.tr("Flat"))
-        self.media_engine.set_equalizer_preset(self.tr("Flat"))
+        flat_idx = self.preset_combo.findData("Flat")
+        if flat_idx >= 0:
+            self.preset_combo.setCurrentIndex(flat_idx)
+        self.media_engine.set_equalizer_preset("Flat")
 
     def _apply_equalizer(self):
         """Apply equalizer settings"""
-        # Save to settings
         eq_settings = {
             "enabled": self.enabled_check.isChecked(),
-            "preset": self.preset_combo.currentText(),
+            "preset": self.preset_combo.currentData() or self.preset_combo.currentText(),
+            "preamp": self.preamp_slider.value(),
             "bands": [b["slider"].value() for b in self.bands]
         }
         self.settings.set_equalizer_settings(eq_settings)

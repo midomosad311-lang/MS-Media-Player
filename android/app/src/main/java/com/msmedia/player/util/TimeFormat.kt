@@ -1,8 +1,10 @@
 package com.msmedia.player.util
 
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -77,6 +79,64 @@ object TimeFormat {
 
     fun formatDateTime(timestampMs: Long): String = formatDate(timestampMs)
 
+    /** Clear calendar date for operation history (dd/MM/yyyy). */
+    fun formatOperationDate(
+        timestampMs: Long,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        if (timestampMs <= 0L) return ""
+        return try {
+            val cal = Calendar.getInstance(timeZone).apply { timeInMillis = timestampMs }
+            val day = cal.get(Calendar.DAY_OF_MONTH)
+            val month = cal.get(Calendar.MONTH) + 1
+            val year = cal.get(Calendar.YEAR)
+            String.format(Locale.US, "%02d/%02d/%04d", day, month, year)
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    /**
+     * Strict 12-hour time with hour, minute, and localized AM/PM period
+     * (e.g., "12:05 صباحاً", "03:45 مساءً", "3:45 PM").
+     */
+    fun formatOperationTime12h(
+        timestampMs: Long,
+        amLabel: String,
+        pmLabel: String,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        if (timestampMs <= 0L) return ""
+        return try {
+            val cal = Calendar.getInstance(timeZone).apply { timeInMillis = timestampMs }
+            val hour24 = cal.get(Calendar.HOUR_OF_DAY)
+            val minute = cal.get(Calendar.MINUTE)
+            val isPm = hour24 >= 12
+            val hour12 = when {
+                hour24 == 0 -> 12
+                hour24 > 12 -> hour24 - 12
+                else -> hour24
+            }
+            val period = if (isPm) pmLabel else amLabel
+            String.format(Locale.US, "%d:%02d %s", hour12, minute, period)
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    /** Combined date + 12-hour time string for history display & TalkBack. */
+    fun formatOperationDateTime12h(
+        timestampMs: Long,
+        amLabel: String,
+        pmLabel: String,
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        if (timestampMs <= 0L) return ""
+        val date = formatOperationDate(timestampMs, timeZone)
+        val time = formatOperationTime12h(timestampMs, amLabel, pmLabel, timeZone)
+        return if (date.isNotEmpty() && time.isNotEmpty()) "$date · $time" else date + time
+    }
+
     /**
      * Natural spoken duration with correct Arabic singular/dual/plural forms
      * and reasonable plural handling for the other six languages.
@@ -125,13 +185,13 @@ object TimeFormat {
     )
 
     private val HOURS = UnitWords(
-        singular = "hour", dual = null, few = "hours", many = "hours"
+        singular = "1 hour", dual = null, few = "hours", many = "hours"
     )
     private val MINUTES = UnitWords(
-        singular = "minute", dual = null, few = "minutes", many = "minutes"
+        singular = "1 minute", dual = null, few = "minutes", many = "minutes"
     )
     private val SECONDS = UnitWords(
-        singular = "second", dual = null, few = "seconds", many = "seconds"
+        singular = "1 second", dual = null, few = "seconds", many = "seconds"
     )
 
     private val AR_HOURS = UnitWords("ساعة واحدة", "ساعتان", "ساعات", "ساعة")
@@ -178,7 +238,7 @@ object TimeFormat {
                 MINUTES -> FR_MINUTES
                 else -> FR_SECONDS
             }
-            if (count <= 1) words.singular else "$count ${words.few}"
+            if (count == 1) words.singular else "$count ${words.few}"
         }
         "it" -> {
             val words = when (english) {
@@ -202,7 +262,7 @@ object TimeFormat {
                 MINUTES -> PT_MINUTES
                 else -> PT_SECONDS
             }
-            if (count <= 1) words.singular else "$count ${words.few}"
+            if (count == 1) words.singular else "$count ${words.few}"
         }
         "tr" -> {
             val words = when (english) {

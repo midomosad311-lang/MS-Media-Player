@@ -144,7 +144,7 @@ class BookmarkDialog(QDialog):
     def _on_add_bookmark(self):
         """Handle add bookmark"""
         from ui.windows.main_window import MainWindow
-        window = self.window()
+        window = self.parent()
         current_position = 0.0
         if isinstance(window, MainWindow) and window.media_engine:
             current_position = window.media_engine.get_time()

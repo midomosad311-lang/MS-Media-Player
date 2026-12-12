@@ -4,8 +4,12 @@
   <context>
     <name>MediaPlayerApplication</name>
     <message>
-        <source>Audio delay: {0} s</source>
-        <translation>تأخير الصوت: {0} ث</translation>
+        <source>Audio delay: {0} ms</source>
+        <translation>تأخير الصوت: {0} مللي ثانية</translation>
+    </message>
+    <message>
+        <source>Error: {0}</source>
+        <translation>خطأ: {0}</translation>
     </message>
     <message>
         <source>Muted</source>
@@ -169,6 +173,10 @@
         <translation>مُعادِل الصوت</translation>
     </message>
     <message>
+        <source>Equalizer Preset</source>
+        <translation>الإعداد المسبق لمعادل الصوت</translation>
+    </message>
+    <message>
         <source>Flat</source>
         <translation>مسطّح</translation>
     </message>
@@ -209,6 +217,10 @@
         <translation>بوب</translation>
     </message>
     <message>
+        <source>Preamp</source>
+        <translation>المضخم المسبق</translation>
+    </message>
+    <message>
         <source>Preamp:</source>
         <translation>مضخّم مسبق:</translation>
     </message>
@@ -235,6 +247,10 @@
     <message>
         <source>Soft</source>
         <translation>ناعم</translation>
+    </message>
+    <message>
+        <source>Soft Rock</source>
+        <translation>روك هادئ</translation>
     </message>
     <message>
         <source>Techno</source>
@@ -1504,6 +1520,10 @@ Duration: {1}</source>
         <translation>الترجمة</translation>
     </message>
     <message>
+        <source>Subtitles (Ctrl+Shift+S)</source>
+        <translation>الترجمة (Ctrl+Shift+S)</translation>
+    </message>
+    <message>
         <source>Total Duration</source>
         <translation>المدة الكلية</translation>
     </message>
@@ -1514,6 +1534,10 @@ Duration: {1}</source>
     <message>
         <source>Volume</source>
         <translation>الصوت</translation>
+    </message>
+    <message>
+        <source>{0}% | Remaining: -{1}</source>
+        <translation>{0}% | المتبقي: -{1}</translation>
     </message>
   </context>
   <context>
@@ -1684,6 +1708,81 @@ Duration: {1}</source>
     </message>
   </context>
   <context>
+    <name>SubtitleSettingsPanel</name>
+    <message>
+        <source>Export Subtitles</source>
+        <translation>تصدير الترجمة</translation>
+    </message>
+    <message>
+        <source>Load Subtitle</source>
+        <translation>تحميل ترجمة</translation>
+    </message>
+    <message>
+        <source>Load Subtitle...</source>
+        <translation>تحميل ترجمة...</translation>
+    </message>
+    <message>
+        <source>Paragraph by Paragraph</source>
+        <translation>فقرة بفقرة</translation>
+    </message>
+    <message>
+        <source>Real-time Sync</source>
+        <translation>مزامنة فورية</translation>
+    </message>
+    <message>
+        <source>Select Subtitle...</source>
+        <translation>اختر الترجمة...</translation>
+    </message>
+    <message>
+        <source>Select subtitle track</source>
+        <translation>اختيار مسار الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle Delay</source>
+        <translation>تأخير الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle Files (*.srt *.ass *.ssa *.vtt *.sub);;All Files (*.*)</source>
+        <translation>ملفات الترجمة (*.srt *.ass *.ssa *.vtt *.sub);;كل الملفات (*.*)</translation>
+    </message>
+    <message>
+        <source>Subtitle Options</source>
+        <translation>خيارات الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle Options...</source>
+        <translation>خيارات الترجمة...</translation>
+    </message>
+    <message>
+        <source>Subtitle Track</source>
+        <translation>مسار الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle offset</source>
+        <translation>إزاحة الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle options</source>
+        <translation>خيارات الترجمة</translation>
+    </message>
+    <message>
+        <source>Subtitle synchronization mode</source>
+        <translation>وضع مزامنة الترجمة</translation>
+    </message>
+    <message>
+        <source>Synchronization Mode</source>
+        <translation>وضع المزامنة</translation>
+    </message>
+    <message>
+        <source>Toggle Subtitles</source>
+        <translation>تبديل الترجمة</translation>
+    </message>
+    <message>
+        <source>Toggle subtitles (Ctrl+T)</source>
+        <translation>تبديل الترجمة (Ctrl+T)</translation>
+    </message>
+  </context>
+  <context>
     <name>MainWindow</name>
     <message>
         <source>&amp;Audio</source>
@@ -1766,8 +1865,16 @@ Duration: {1}</source>
         <translation>تكرار أ-ب</translation>
     </message>
     <message>
-        <source>A-B Loop toggled</source>
-        <translation>تم تبديل التكرار أ-ب</translation>
+        <source>A-B Loop active: {0} to {1}</source>
+        <translation>تم تفعيل تكرار A-B من {0} إلى {1}</translation>
+    </message>
+    <message>
+        <source>A-B Loop cleared</source>
+        <translation>تم إلغاء تكرار A-B</translation>
+    </message>
+    <message>
+        <source>A-B Loop point A set at {0}</source>
+        <translation>تم تحديد نقطة البداية A للتكرار عند {0}</translation>
     </message>
     <message>
         <source>About</source>
@@ -1846,12 +1953,20 @@ Duration: {1}</source>
         <translation>الصينية</translation>
     </message>
     <message>
+        <source>Clear Recent</source>
+        <translation>مسح القائمة الأخيرة</translation>
+    </message>
+    <message>
         <source>Crop</source>
         <translation>قص</translation>
     </message>
     <message>
         <source>Dark Theme</source>
         <translation>مظهر داكن</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>افتراضي</translation>
     </message>
     <message>
         <source>Default playlist: {0} ({1} items)</source>
@@ -1900,6 +2015,10 @@ Duration: {1}</source>
     <message>
         <source>Failed to save snapshot</source>
         <translation>فشل حفظ الصورة</translation>
+    </message>
+    <message>
+        <source>File not found</source>
+        <translation>الملف غير موجود</translation>
     </message>
     <message>
         <source>Forward</source>
@@ -1974,8 +2093,20 @@ Duration: {1}</source>
         <translation>كتم</translation>
     </message>
     <message>
+        <source>No audio tracks available</source>
+        <translation>لا توجد مسارات صوتية متاحة</translation>
+    </message>
+    <message>
         <source>No media file loaded</source>
         <translation>لم يتم تحميل أي ملف وسائط</translation>
+    </message>
+    <message>
+        <source>No media files found in folder</source>
+        <translation>لم يتم العثور على ملفات وسائط في المجلد</translation>
+    </message>
+    <message>
+        <source>No media loaded</source>
+        <translation>لا توجد وسائط محمّلة</translation>
     </message>
     <message>
         <source>No next file</source>
@@ -1986,8 +2117,28 @@ Duration: {1}</source>
         <translation>لا يوجد ملف سابق</translation>
     </message>
     <message>
+        <source>No recent files</source>
+        <translation>لا توجد ملفات حديثة</translation>
+    </message>
+    <message>
+        <source>No subtitle loaded</source>
+        <translation>لا توجد ترجمة محمّلة</translation>
+    </message>
+    <message>
+        <source>No subtitle tracks available</source>
+        <translation>لا توجد مسارات ترجمة متاحة</translation>
+    </message>
+    <message>
         <source>Normal Speed</source>
         <translation>سرعة عادية</translation>
+    </message>
+    <message>
+        <source>Open &amp;Folder...</source>
+        <translation>فتح &amp;مجلد...</translation>
+    </message>
+    <message>
+        <source>Open &amp;Recent</source>
+        <translation>الملفات ال&amp;أخيرة</translation>
     </message>
     <message>
         <source>Open &amp;URL...</source>
@@ -1996,6 +2147,10 @@ Duration: {1}</source>
     <message>
         <source>Open &amp;YouTube Stream...</source>
         <translation>فتح بث &amp;يوتيوب...</translation>
+    </message>
+    <message>
+        <source>Open Folder</source>
+        <translation>فتح مجلد</translation>
     </message>
     <message>
         <source>Open Media File</source>

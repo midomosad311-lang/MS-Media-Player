@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.msmedia.player.playback.RestorePromptInfo
 import com.msmedia.player.playback.RestoreSelection
@@ -45,7 +47,7 @@ fun RestoreDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("backup_restore_title")) },
+        title = { Text(str("backup_restore_title"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier
@@ -94,11 +96,12 @@ fun RestoreDialog(
         confirmButton = {
             Button(
                 onClick = { onApply(selection) },
-                enabled = selection.hasAny
+                enabled = selection.hasAny,
+                modifier = Modifier.heightIn(min = 48.dp)
             ) { Text(str("restore")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(str("cancel")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("cancel")) }
         }
     )
 }

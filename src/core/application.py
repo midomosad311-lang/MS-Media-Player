@@ -232,15 +232,15 @@ class MediaPlayerApplication(QObject):
 
         def audio_sync_up():
             engine = self._current_engine()
-            s = engine.get_audio_sync() + 1
-            engine.set_audio_sync(s)
-            self.accessibility.announce(self.tr("Audio delay: {0} s").format(s))
+            ms = engine.get_audio_sync() + 100
+            engine.set_audio_sync(ms)
+            self.accessibility.announce(self.tr("Audio delay: {0} ms").format(ms))
 
         def audio_sync_down():
             engine = self._current_engine()
-            s = engine.get_audio_sync() - 1
-            engine.set_audio_sync(s)
-            self.accessibility.announce(self.tr("Audio delay: {0} s").format(s))
+            ms = engine.get_audio_sync() - 100
+            engine.set_audio_sync(ms)
+            self.accessibility.announce(self.tr("Audio delay: {0} ms").format(ms))
 
         # (key sequence, callback, shortcut id)
         self._shortcut_specs = [
@@ -564,7 +564,7 @@ class MediaPlayerApplication(QObject):
         pass
 
     def _on_error(self, error: str):
-        self.accessibility.announce(f"Error: {error}", priority=True)
+        self.accessibility.announce(self.tr("Error: {0}").format(error), priority=True)
 
     def _on_media_loaded(self, path: str):
         self.settings.add_recent_file(path)

@@ -2,10 +2,13 @@ package com.msmedia.player.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -29,7 +32,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -37,6 +43,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -45,15 +57,17 @@ import com.msmedia.player.data.AppSettings
 import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.i18n.Strings
 import com.msmedia.player.playback.PlayerViewModel
+import com.msmedia.player.ui.components.AccessibilityLiveRegion
 import com.msmedia.player.ui.components.AppIcons
 import com.msmedia.player.ui.components.MiniPlayer
 import com.msmedia.player.ui.components.RestoreDialog
-import com.msmedia.player.ui.components.accessibleActionSemantics
 import com.msmedia.player.ui.components.hapticClick
+import com.msmedia.player.ui.components.msInteractiveBorder
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.ui.screens.AboutScreen
 import com.msmedia.player.ui.screens.HistoryScreen
 import com.msmedia.player.ui.screens.HomeScreen
+import com.msmedia.player.ui.screens.IncompleteContentScreen
 import com.msmedia.player.ui.screens.LibraryScreen
 import com.msmedia.player.ui.screens.PlayerScreen
 import com.msmedia.player.ui.screens.PlaylistsScreen
@@ -93,7 +107,8 @@ fun AppRoot(
             val restorePrompt by vm.restorePrompt.collectAsStateWithLifecycle()
             val snackbarHostState = remember { SnackbarHostState() }
             val stateHolder = rememberSaveableStateHolder()
-            val rootView = LocalView.current
+            var fullscreenAnnouncement by remember { mutableStateOf("") }
+            var fullscreenAnnouncementNonce by remember { mutableLongStateOf(0L) }
 
             // Persistent bottom navigation across all primary destinations (hidden only in Player/fullscreen)
             val showMainNav = !fullscreen && selectedTab != Tabs.PLAYER
@@ -102,11 +117,17 @@ fun AppRoot(
             LaunchedEffect(message?.id) {
                 val current = message ?: return@LaunchedEffect
                 val text = strings.t(current.key, *current.args.toTypedArray())
-                rootView.announceForAccessibility(text)
-                snackbarHostState.showSnackbar(
-                    message = text,
-                    duration = if (current.isError) SnackbarDuration.Long else SnackbarDuration.Short
-                )
+                if (fullscreen) {
+                    // SnackbarHost is hidden in fullscreen; announce via polite live region (API 23–37 safe).
+                    fullscreenAnnouncement = text
+                    fullscreenAnnouncementNonce += 1L
+                } else {
+                    // SnackbarHost announces via its own liveRegion — avoid double speech.
+                    snackbarHostState.showSnackbar(
+                        message = text,
+                        duration = if (current.isError) SnackbarDuration.Long else SnackbarDuration.Short
+                    )
+                }
                 vm.consumeMessage()
             }
 
@@ -169,6 +190,10 @@ fun AppRoot(
                 containerColor = MaterialTheme.colorScheme.background
             ) { padding ->
                 Box(Modifier.fillMaxSize()) {
+                    AccessibilityLiveRegion(
+                        text = fullscreenAnnouncement,
+                        nonce = fullscreenAnnouncementNonce
+                    )
                     stateHolder.SaveableStateProvider(key = selectedTab) {
                         when (selectedTab) {
                             Tabs.HOME -> HomeScreen(vm = vm, state = state, innerPadding = padding)
@@ -200,6 +225,10 @@ fun AppRoot(
                                 vm = vm,
                                 innerPadding = padding
                             )
+                            Tabs.INCOMPLETE -> IncompleteContentScreen(
+                                vm = vm,
+                                innerPadding = padding
+                            )
                         }
                     }
                 }
@@ -216,18 +245,22 @@ fun AppRoot(
 
             val prompt = resumePrompt
             if (prompt != null) {
+                val spokenResumePos = TimeFormat.spokenDuration(prompt.positionMs, strings.language)
+                val spokenPromptMsg = str("resume_prompt_message", spokenResumePos)
+                val spokenResumeBtn = str("resume_from_position", spokenResumePos)
                 AlertDialog(
                     onDismissRequest = {
                         vm.startPendingFromBeginning()
                         onTabSelected(Tabs.PLAYER)
                     },
-                    title = { Text(str("resume_prompt_title")) },
+                    title = { Text(str("resume_prompt_title"), modifier = Modifier.semantics { heading() }) },
                     text = {
                         Text(
                             str(
                                 "resume_prompt_message",
                                 TimeFormat.formatTime(prompt.positionMs)
-                            )
+                            ),
+                            modifier = Modifier.clearAndSetSemantics { contentDescription = spokenPromptMsg }
                         )
                     },
                     confirmButton = {
@@ -235,13 +268,17 @@ fun AppRoot(
                             onClick = {
                                 vm.resumePending()
                                 onTabSelected(Tabs.PLAYER)
-                            }
+                            },
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics { contentDescription = spokenResumeBtn }
                         ) {
                             Text(
                                 str(
                                     "resume_from_position",
                                     TimeFormat.formatTime(prompt.positionMs)
-                                )
+                                ),
+                                modifier = Modifier.clearAndSetSemantics {}
                             )
                         }
                     },
@@ -250,7 +287,8 @@ fun AppRoot(
                             onClick = {
                                 vm.startPendingFromBeginning()
                                 onTabSelected(Tabs.PLAYER)
-                            }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text(str("start_from_beginning"))
                         }
@@ -281,9 +319,11 @@ private fun AppBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
             items.forEach { item ->
                 val isSelected = selectedTab == item.index
                 val selectTab = hapticClick { onTabSelected(item.index) }
+                val tabInteraction = remember { MutableInteractionSource() }
                 NavigationBarItem(
                     selected = isSelected,
                     onClick = selectTab,
+                    interactionSource = tabInteraction,
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -291,12 +331,16 @@ private fun AppBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
-                    modifier = Modifier.accessibleActionSemantics(
-                        label = item.label,
-                        action = selectTab,
-                        role = Role.Tab,
-                        selected = isSelected
-                    ),
+                    modifier = Modifier
+                        .msInteractiveBorder(
+                            interactionSource = tabInteraction,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = item.label
+                            role = Role.Tab
+                            selected = isSelected
+                        },
                     icon = {
                         Icon(
                             item.icon,
@@ -306,6 +350,7 @@ private fun AppBottomBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
                     label = {
                         Text(
                             item.label,
+                            modifier = Modifier.clearAndSetSemantics {},
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

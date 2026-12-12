@@ -37,9 +37,10 @@ class ConfigManager(QObject):
             self._save_timer.setInterval(400)
             self._save_timer.timeout.connect(self._flush_save)
 
-    def _load_config(self) -> Dict[str, Any]:
-        """Load configuration from file"""
-        default_config = {
+    @staticmethod
+    def get_default_config() -> Dict[str, Any]:
+        """Return a fresh copy of factory-default configuration."""
+        return {
             "language": "ar",
             "theme": "dark",
             "high_contrast": False,
@@ -60,7 +61,8 @@ class ConfigManager(QObject):
             "equalizer": {
                 "enabled": False,
                 "bands": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                "preset": "flat"
+                "preset": "Flat",
+                "preamp": 0,
             },
             "audio_sync": 0,
             "subtitle": {
@@ -68,25 +70,30 @@ class ConfigManager(QObject):
                 "font_size": 18,
                 "font_color": "#FFFFFF",
                 "background_color": "#00000080",
-                "encoding": "utf-8"
+                "encoding": "utf-8",
             },
             "network": {
                 "buffer_size": 8192,
                 "timeout": 30,
-                "user_agent": USER_AGENT
+                "user_agent": USER_AGENT,
             },
             "accessibility": {
                 "screen_reader_support": True,
                 "announce_position": True,
                 "announce_shortcuts": True,
-                "keyboard_navigation": True
+                "keyboard_navigation": True,
             },
             "playlist": {
                 "auto_load": True,
                 "save_on_exit": True,
-                "loop_playlist": False
-            }
+                "loop_playlist": False,
+                "autoplay_next": True,
+            },
         }
+
+    def _load_config(self) -> Dict[str, Any]:
+        """Load configuration from file"""
+        default_config = self.get_default_config()
 
         if self.config_file.exists():
             try:

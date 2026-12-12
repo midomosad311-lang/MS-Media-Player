@@ -40,12 +40,39 @@ class SettingsRepository(
     val value: AppSettings get() = _state.value
 
     private var saveJob: Job? = null
+    private val operationCounter = java.util.concurrent.atomic.AtomicLong(0L)
 
     private fun load(): AppSettings {
         val raw = prefs.getString(KEY_SETTINGS, null) ?: return AppSettings()
         return try {
             val loaded = json.decodeFromString<AppSettings>(raw)
-            loaded.copy(history = loaded.history.distinctBy { it.uri })
+            val dedupedHistory = loaded.history.distinctBy { it.uri }
+            val migratedOps = if (loaded.historyOperations.isEmpty() && dedupedHistory.isNotEmpty()) {
+                dedupedHistory.mapIndexed { idx, entry ->
+                    val ts = entry.lastPlayedAt.takeIf { it > 0L } ?: entry.firstPlayedAt
+                    HistoryOperation(
+                        id = "migrated_${ts}_$idx",
+                        uri = entry.uri,
+                        title = entry.title,
+                        itemType = HistoryItemTypes.infer(entry.toMediaRef(), entry.isVideo),
+                        mimeType = entry.mimeType,
+                        isVideo = entry.isVideo,
+                        isNetwork = entry.isNetwork,
+                        isYouTube = entry.isYouTube,
+                        sourceUrl = entry.sourceUrl,
+                        durationMs = entry.durationMs,
+                        openedAt = ts
+                    )
+                }.sortedByDescending { it.openedAt }
+            } else {
+                loaded.historyOperations.sortedByDescending { it.openedAt }
+            }
+            loaded.copy(
+                history = dedupedHistory,
+                historyOperations = migratedOps,
+                incompleteItems = loaded.incompleteItems.distinctBy { it.uri }
+                    .sortedByDescending { it.updatedAt }
+            )
         } catch (_: Throwable) {
             AppSettings()
         }
@@ -200,11 +227,141 @@ class SettingsRepository(
     }
 
     fun removeHistoryEntry(uri: String) {
-        update { s -> s.copy(history = s.history.filterNot { it.uri == uri }) }
+        update { s ->
+            s.copy(
+                history = s.history.filterNot { it.uri == uri },
+                historyOperations = s.historyOperations.filterNot { it.uri == uri }
+            )
+        }
     }
 
     fun clearHistory() {
-        update { s -> s.copy(history = emptyList()) }
+        update { s ->
+            s.copy(
+                history = emptyList(),
+                historyOperations = emptyList()
+            )
+        }
+        persistNow()
+    }
+
+    /**
+     * Records a brand-new, independent operation in [AppSettings.historyOperations].
+     * Never merges or overwrites prior opens of the same file, folder, or URL.
+     */
+    fun recordHistoryOperation(
+        uri: String,
+        title: String,
+        itemType: String,
+        mimeType: String = "",
+        isVideo: Boolean = false,
+        isNetwork: Boolean = false,
+        isYouTube: Boolean = false,
+        sourceUrl: String = "",
+        durationMs: Long = 0L,
+        openedAt: Long = System.currentTimeMillis()
+    ): HistoryOperation? {
+        if (uri.isBlank()) return null
+        val seq = operationCounter.incrementAndGet()
+        val op = HistoryOperation(
+            id = "op_${openedAt}_$seq",
+            uri = uri,
+            title = title.ifBlank { uri.substringAfterLast('/').ifBlank { uri } },
+            itemType = itemType,
+            mimeType = mimeType,
+            isVideo = isVideo,
+            isNetwork = isNetwork,
+            isYouTube = isYouTube,
+            sourceUrl = sourceUrl,
+            durationMs = durationMs.coerceAtLeast(0L),
+            openedAt = openedAt
+        )
+        update { s ->
+            s.copy(
+                historyOperations = HistoryOperationsLogic.recordOperation(
+                    current = s.historyOperations,
+                    operation = op,
+                    maxEntries = MAX_HISTORY_OPERATIONS
+                )
+            )
+        }
+        persistNow()
+        return op
+    }
+
+    fun removeHistoryOperation(operationId: String) {
+        if (operationId.isBlank()) return
+        update { s ->
+            s.copy(historyOperations = s.historyOperations.filterNot { it.id == operationId })
+        }
+        persistNow()
+    }
+
+    // ------------------------------------------------------------------
+    // Incomplete content tracking (strictly state-driven, independent of History)
+    // ------------------------------------------------------------------
+
+    fun markMediaIncomplete(
+        ref: MediaRef,
+        isVideo: Boolean,
+        durationMs: Long = 0L,
+        positionMs: Long = 0L
+    ) {
+        if (ref.uri.isBlank()) return
+        val now = System.currentTimeMillis()
+        val item = IncompleteMediaItem(
+            uri = ref.uri,
+            title = ref.displayTitle,
+            itemType = HistoryItemTypes.infer(ref, isVideo),
+            mimeType = ref.mimeType,
+            isVideo = isVideo,
+            isNetwork = ref.isNetwork,
+            isYouTube = ref.isYouTube,
+            sourceUrl = ref.sourceUrl,
+            durationMs = maxOf(durationMs, ref.durationMs).coerceAtLeast(0L),
+            lastPositionMs = positionMs.coerceAtLeast(0L),
+            startedAt = now,
+            updatedAt = now
+        )
+        update { s ->
+            s.copy(
+                incompleteItems = IncompleteMediaLogic.markStarted(
+                    current = s.incompleteItems,
+                    item = item,
+                    maxEntries = MAX_INCOMPLETE_ITEMS
+                )
+            )
+        }
+    }
+
+    /**
+     * Called when playback actually completes (e.g. Player.STATE_ENDED or
+     * natural auto-advance). Removes the item from incomplete content without
+     * altering the operations history log.
+     */
+    fun markMediaCompleted(uri: String) {
+        if (uri.isBlank()) return
+        update { s ->
+            val updatedResume = s.resumePositions.toMutableMap().apply { put(uri, 0L) }
+            s.copy(
+                incompleteItems = IncompleteMediaLogic.markCompleted(s.incompleteItems, uri),
+                resumePositions = updatedResume
+            )
+        }
+        persistNow()
+    }
+
+    fun removeIncompleteItem(uri: String) {
+        if (uri.isBlank()) return
+        update { s ->
+            s.copy(incompleteItems = IncompleteMediaLogic.markCompleted(s.incompleteItems, uri))
+        }
+        persistNow()
+    }
+
+    fun clearIncompleteItems() {
+        update { s -> s.copy(incompleteItems = emptyList()) }
+        persistNow()
     }
 
     fun saveSession(items: List<MediaRef>, index: Int, positionMs: Long) {
@@ -337,6 +494,8 @@ class SettingsRepository(
         const val MAX_RECENT_URLS = 20
         const val MAX_RESUME_ENTRIES = 200
         const val MAX_HISTORY_ENTRIES = 500
+        const val MAX_HISTORY_OPERATIONS = 1000
+        const val MAX_INCOMPLETE_ITEMS = 200
         const val MAX_FAVORITES = 300
     }
 }

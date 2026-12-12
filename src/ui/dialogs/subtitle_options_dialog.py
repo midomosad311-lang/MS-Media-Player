@@ -291,22 +291,31 @@ class SubtitleExportDialog(QDialog):
             2: 'pdf',
             3: 'srt'
         }
-        
+
         format_type = format_map[self.format_combo.currentIndex()]
         range_type = self.range_combo.currentIndex()
-        
-        start_time = 0
-        end_time = None
-        
-        if range_type == 1:  # Up to current
-            # Would need current position from parent
-            pass
-        elif range_type == 2:  # From current to end
-            pass
+
+        start_time = 0.0
+        end_time = -1.0  # -1.0 signals "no upper bound" over Signal(str, float, float)
+
+        parent = self.parent()
+        current_pos = 0.0
+        if parent is not None and getattr(parent, "media_engine", None) is not None:
+            try:
+                current_pos = float(parent.media_engine.get_time() or 0.0)
+            except Exception:
+                current_pos = 0.0
+
+        if range_type == 1:  # Up to current position
+            start_time = 0.0
+            end_time = current_pos
+        elif range_type == 2:  # From current position to end
+            start_time = current_pos
+            end_time = -1.0
         elif range_type == 3:  # Custom
-            start_time = self.custom_start.value()
-            end_time = self.custom_end.value()
-            
+            start_time = float(self.custom_start.value())
+            end_time = float(self.custom_end.value())
+
         self.export_requested.emit(format_type, start_time, end_time)
         self.accept()
         

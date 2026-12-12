@@ -364,67 +364,159 @@ class SubtitleManager(QObject):
             print(f"Export to TXT failed: {e}")
             return False
     
-    def export_to_docx(self, path: str, range_start: float = 0, range_end: float = None) -> bool:
-        """Export subtitles to Word document"""
+    def export_to_srt(self, path: str, range_start: float = 0, range_end: float = None) -> bool:
+        """Export subtitles to SubRip (.srt) format"""
         if not self.current_subtitle:
             return False
-            
+
+        try:
+            if range_end is None:
+                entries = [e for e in self.current_subtitle.entries if e.start_time >= range_start]
+            else:
+                entries = self.current_subtitle.get_entries_in_range(range_start, range_end)
+
+            with open(path, 'w', encoding='utf-8') as f:
+                for idx, entry in enumerate(entries, start=1):
+                    f.write(f"{idx}\n")
+                    f.write(f"{self._format_srt_time(entry.start_time)} --> {self._format_srt_time(entry.end_time)}\n")
+                    f.write(f"{entry.text}\n\n")
+            return True
+        except Exception as e:
+            print(f"Export to SRT failed: {e}")
+            return False
+
+    def export_to_docx(self, path: str, range_start: float = 0, range_end: float = None) -> bool:
+        """Export subtitles to Word document (.docx), with stdlib OOXML fallback"""
+        if not self.current_subtitle:
+            return False
+
+        if range_end is None:
+            entries = [e for e in self.current_subtitle.entries if e.start_time >= range_start]
+        else:
+            entries = self.current_subtitle.get_entries_in_range(range_start, range_end)
+
         try:
             from docx import Document
             from docx.shared import Pt
-            
+
             doc = Document()
             style = doc.styles['Normal']
             font = style.font
             font.name = 'Arial'
             font.size = Pt(12)
-            
-            if range_end is None:
-                entries = self.current_subtitle.entries
-            else:
-                entries = self.current_subtitle.get_entries_in_range(range_start, range_end or float('inf'))
-                
+
             for entry in entries:
-                # Add timestamp
                 p = doc.add_paragraph()
                 run = p.add_run(f"[{self._format_time(entry.start_time)}] ")
                 run.bold = True
                 run.font.size = Pt(10)
                 p.add_run(entry.text)
-                
+
             doc.save(path)
             return True
+        except ImportError:
+            return self._export_docx_stdlib(path, entries)
         except Exception as e:
             print(f"Export to DOCX failed: {e}")
             return False
-    
-    def export_to_pdf(self, path: str, range_start: float = 0, range_end: float = None) -> bool:
-        """Export subtitles to PDF"""
-        if not self.current_subtitle:
-            return False
-            
+
+    def _export_docx_stdlib(self, path: str, entries: List[SubtitleEntry]) -> bool:
+        """Pure-stdlib valid OOXML .docx writer when python-docx is unavailable."""
         try:
-            from fpdf import FPDF
-            
-            pdf = FPDF()
-            pdf.add_page()
-            pdf.set_font("Arial", size=12)
-            
-            if range_end is None:
-                entries = self.current_subtitle.entries
-            else:
-                entries = self.current_subtitle.get_entries_in_range(range_start, range_end or float('inf'))
-                
+            import zipfile
+            from xml.sax.saxutils import escape
+
+            paragraphs = []
             for entry in entries:
-                timestamp = self._format_time(entry.start_time)
-                pdf.cell(0, 10, f"[{timestamp}] {entry.text}", ln=True)
-                
-            pdf.output(path)
+                ts = escape(f"[{self._format_time(entry.start_time)}] ")
+                txt = escape(entry.text)
+                paragraphs.append(
+                    f'<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">{ts}</w:t></w:r>'
+                    f'<w:r><w:t xml:space="preserve">{txt}</w:t></w:r></w:p>'
+                )
+            body_xml = "".join(paragraphs) or "<w:p/>"
+            document_xml = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                f'<w:body>{body_xml}<w:sectPr/></w:body></w:document>'
+            )
+            content_types = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" '
+                'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                '</Types>'
+            )
+            rels_xml = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" '
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+                'Target="word/document.xml"/>'
+                '</Relationships>'
+            )
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("[Content_Types].xml", content_types)
+                zf.writestr("_rels/.rels", rels_xml)
+                zf.writestr("word/document.xml", document_xml)
             return True
         except Exception as e:
-            print(f"Export to PDF failed: {e}")
+            print(f"Stdlib DOCX export failed: {e}")
             return False
-    
+
+    def export_to_pdf(self, path: str, range_start: float = 0, range_end: float = None) -> bool:
+        """Export subtitles to PDF using Qt QPdfWriter (full Unicode/RTL) or fpdf."""
+        if not self.current_subtitle:
+            return False
+
+        if range_end is None:
+            entries = [e for e in self.current_subtitle.entries if e.start_time >= range_start]
+        else:
+            entries = self.current_subtitle.get_entries_in_range(range_start, range_end)
+
+        try:
+            from PySide6.QtGui import QPdfWriter, QTextDocument, QPageSize
+            from PySide6.QtCore import QMarginsF
+            from html import escape
+
+            writer = QPdfWriter(path)
+            writer.setPageSize(QPageSize(QPageSize.A4))
+            writer.setPageMargins(QMarginsF(16, 16, 16, 16))
+
+            lines = [
+                f"<p><b>[{escape(self._format_time(e.start_time))}]</b> {escape(e.text)}</p>"
+                for e in entries
+            ]
+            doc = QTextDocument()
+            doc.setHtml("<html><body>" + ("".join(lines) or "<p></p>") + "</body></html>")
+            doc.print_(writer)
+            return Path(path).exists() and Path(path).stat().st_size > 0
+        except Exception:
+            try:
+                from fpdf import FPDF
+                pdf = FPDF()
+                pdf.add_page()
+                pdf.set_font("Arial", size=12)
+                for entry in entries:
+                    timestamp = self._format_time(entry.start_time)
+                    pdf.cell(0, 10, f"[{timestamp}] {entry.text}", ln=True)
+                pdf.output(path)
+                return True
+            except Exception as e:
+                print(f"Export to PDF failed: {e}")
+                return False
+
+    def _format_srt_time(self, seconds: float) -> str:
+        """Format seconds to HH:MM:SS,mmm"""
+        total_ms = int(round(max(0.0, float(seconds)) * 1000))
+        hours = total_ms // 3_600_000
+        minutes = (total_ms % 3_600_000) // 60_000
+        secs = (total_ms % 60_000) // 1000
+        ms = total_ms % 1000
+        return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
+
     def _format_time(self, seconds: float) -> str:
         """Format seconds to HH:MM:SS"""
         hours = int(seconds // 3600)

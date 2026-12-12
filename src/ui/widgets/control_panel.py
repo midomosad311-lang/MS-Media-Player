@@ -47,13 +47,8 @@ class ControlPanel(QWidget):
         layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(8)
 
-        # Add a visible top border to separate from video
-        self.setStyleSheet("""
-            ControlPanel {
-                border-top: 2px solid #555555;
-                background-color: #2d2d2d;
-            }
-        """)
+        # Styling is driven by ThemeManager (Light / Dark / High Contrast)
+        # so switching themes updates the control panel cleanly.
 
         # Progress bar
         progress_layout = QHBoxLayout()
@@ -247,6 +242,7 @@ class ControlPanel(QWidget):
             "📝", self.tr("Subtitles"), "Ctrl+Shift+S",
             self._toggle_subtitle_panel, "subtitle_options"
         )
+        self.subtitle_btn.setCheckable(True)
         buttons_layout.addWidget(self.subtitle_btn)
 
         layout.addLayout(buttons_layout)
@@ -254,7 +250,7 @@ class ControlPanel(QWidget):
         # Time display
         self.time_info = QLabel("")
         self.time_info.setAlignment(Qt.AlignCenter)
-        self.time_info.setStyleSheet("color: #888; font-size: 11px;")
+        self.time_info.setStyleSheet("font-size: 11px;")
         layout.addWidget(self.time_info)
 
         self.slider_pressed = False
@@ -564,8 +560,8 @@ class ControlPanel(QWidget):
             # Update time info
             if total > 0:
                 percent = int((current / total) * 100)
-                remaining = total - current
-                info_text = f"{percent}% | Remaining: -{self._format_time(remaining)}"
+                remaining = max(0.0, total - current)
+                info_text = self.tr("{0}% | Remaining: -{1}").format(percent, self._format_time(remaining))
                 if self.time_info.text() != info_text:
                     self.time_info.setText(info_text)
         except Exception as e:

@@ -4,8 +4,12 @@
   <context>
     <name>MediaPlayerApplication</name>
     <message>
-        <source>Audio delay: {0} s</source>
-        <translation>Ses gecikmesi: {0} s</translation>
+        <source>Audio delay: {0} ms</source>
+        <translation>Ses gecikmesi: {0} ms</translation>
+    </message>
+    <message>
+        <source>Error: {0}</source>
+        <translation>Hata: {0}</translation>
     </message>
     <message>
         <source>Muted</source>
@@ -169,6 +173,10 @@
         <translation>Ekolayzer</translation>
     </message>
     <message>
+        <source>Equalizer Preset</source>
+        <translation>Ekolayzır ön ayarı</translation>
+    </message>
+    <message>
         <source>Flat</source>
         <translation>Düz</translation>
     </message>
@@ -209,6 +217,10 @@
         <translation>Pop</translation>
     </message>
     <message>
+        <source>Preamp</source>
+        <translation>Ön yükseltici</translation>
+    </message>
+    <message>
         <source>Preamp:</source>
         <translation>Ön yükseltici:</translation>
     </message>
@@ -235,6 +247,10 @@
     <message>
         <source>Soft</source>
         <translation>Yumuşak</translation>
+    </message>
+    <message>
+        <source>Soft Rock</source>
+        <translation>Soft Rock</translation>
     </message>
     <message>
         <source>Techno</source>
@@ -1504,6 +1520,10 @@ Süre: {1}</translation>
         <translation>Altyazılar</translation>
     </message>
     <message>
+        <source>Subtitles (Ctrl+Shift+S)</source>
+        <translation>Altyazılar (Ctrl+Shift+S)</translation>
+    </message>
+    <message>
         <source>Total Duration</source>
         <translation>Toplam süre</translation>
     </message>
@@ -1514,6 +1534,10 @@ Süre: {1}</translation>
     <message>
         <source>Volume</source>
         <translation>Ses</translation>
+    </message>
+    <message>
+        <source>{0}% | Remaining: -{1}</source>
+        <translation>%{0} | Kalan: -{1}</translation>
     </message>
   </context>
   <context>
@@ -1684,6 +1708,81 @@ Süre: {1}</translation>
     </message>
   </context>
   <context>
+    <name>SubtitleSettingsPanel</name>
+    <message>
+        <source>Export Subtitles</source>
+        <translation>Altyazıları dışa aktar</translation>
+    </message>
+    <message>
+        <source>Load Subtitle</source>
+        <translation>Altyazı yükle</translation>
+    </message>
+    <message>
+        <source>Load Subtitle...</source>
+        <translation>Altyazı yükle...</translation>
+    </message>
+    <message>
+        <source>Paragraph by Paragraph</source>
+        <translation>Paragraf paragraf</translation>
+    </message>
+    <message>
+        <source>Real-time Sync</source>
+        <translation>Gerçek zamanlı eşitleme</translation>
+    </message>
+    <message>
+        <source>Select Subtitle...</source>
+        <translation>Altyazı seç...</translation>
+    </message>
+    <message>
+        <source>Select subtitle track</source>
+        <translation>Altyazı parçasını seç</translation>
+    </message>
+    <message>
+        <source>Subtitle Delay</source>
+        <translation>Altyazı gecikmesi</translation>
+    </message>
+    <message>
+        <source>Subtitle Files (*.srt *.ass *.ssa *.vtt *.sub);;All Files (*.*)</source>
+        <translation>Altyazı dosyaları (*.srt *.ass *.ssa *.vtt *.sub);;Tüm dosyalar (*.*)</translation>
+    </message>
+    <message>
+        <source>Subtitle Options</source>
+        <translation>Altyazı seçenekleri</translation>
+    </message>
+    <message>
+        <source>Subtitle Options...</source>
+        <translation>Altyazı seçenekleri...</translation>
+    </message>
+    <message>
+        <source>Subtitle Track</source>
+        <translation>Altyazı parçası</translation>
+    </message>
+    <message>
+        <source>Subtitle offset</source>
+        <translation>Altyazı kaydırması</translation>
+    </message>
+    <message>
+        <source>Subtitle options</source>
+        <translation>Altyazı seçenekleri</translation>
+    </message>
+    <message>
+        <source>Subtitle synchronization mode</source>
+        <translation>Altyazı eşitleme modu</translation>
+    </message>
+    <message>
+        <source>Synchronization Mode</source>
+        <translation>Eşitleme modu</translation>
+    </message>
+    <message>
+        <source>Toggle Subtitles</source>
+        <translation>Altyazıları aç/kapat</translation>
+    </message>
+    <message>
+        <source>Toggle subtitles (Ctrl+T)</source>
+        <translation>Altyazıları aç/kapat (Ctrl+T)</translation>
+    </message>
+  </context>
+  <context>
     <name>MainWindow</name>
     <message>
         <source>&amp;Audio</source>
@@ -1766,8 +1865,16 @@ Süre: {1}</translation>
         <translation>A-B Döngüsü</translation>
     </message>
     <message>
-        <source>A-B Loop toggled</source>
-        <translation>A-B döngüsü değiştirildi</translation>
+        <source>A-B Loop active: {0} to {1}</source>
+        <translation>A-B döngüsü etkin: {0} - {1}</translation>
+    </message>
+    <message>
+        <source>A-B Loop cleared</source>
+        <translation>A-B döngüsü temizlendi</translation>
+    </message>
+    <message>
+        <source>A-B Loop point A set at {0}</source>
+        <translation>A-B döngüsü A noktası {0} konumuna ayarlandı</translation>
     </message>
     <message>
         <source>About</source>
@@ -1846,12 +1953,20 @@ Süre: {1}</translation>
         <translation>Çince</translation>
     </message>
     <message>
+        <source>Clear Recent</source>
+        <translation>Son açılanları temizle</translation>
+    </message>
+    <message>
         <source>Crop</source>
         <translation>Kırp</translation>
     </message>
     <message>
         <source>Dark Theme</source>
         <translation>Karanlık Tema</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Varsayılan</translation>
     </message>
     <message>
         <source>Default playlist: {0} ({1} items)</source>
@@ -1900,6 +2015,10 @@ Süre: {1}</translation>
     <message>
         <source>Failed to save snapshot</source>
         <translation>Ekran görüntüsü kaydedilemedi</translation>
+    </message>
+    <message>
+        <source>File not found</source>
+        <translation>Dosya bulunamadı</translation>
     </message>
     <message>
         <source>Forward</source>
@@ -1974,8 +2093,20 @@ Süre: {1}</translation>
         <translation>Sessiz</translation>
     </message>
     <message>
+        <source>No audio tracks available</source>
+        <translation>Kullanılabilir ses parçası yok</translation>
+    </message>
+    <message>
         <source>No media file loaded</source>
         <translation>Medya dosyası yüklenmedi</translation>
+    </message>
+    <message>
+        <source>No media files found in folder</source>
+        <translation>Klasörde medya dosyası bulunamadı</translation>
+    </message>
+    <message>
+        <source>No media loaded</source>
+        <translation>Yüklü medya yok</translation>
     </message>
     <message>
         <source>No next file</source>
@@ -1986,8 +2117,28 @@ Süre: {1}</translation>
         <translation>Önceki dosya yok</translation>
     </message>
     <message>
+        <source>No recent files</source>
+        <translation>Son dosya yok</translation>
+    </message>
+    <message>
+        <source>No subtitle loaded</source>
+        <translation>Yüklü altyazı yok</translation>
+    </message>
+    <message>
+        <source>No subtitle tracks available</source>
+        <translation>Kullanılabilir altyazı parçası yok</translation>
+    </message>
+    <message>
         <source>Normal Speed</source>
         <translation>Normal Hız</translation>
+    </message>
+    <message>
+        <source>Open &amp;Folder...</source>
+        <translation>&amp;Klasör aç...</translation>
+    </message>
+    <message>
+        <source>Open &amp;Recent</source>
+        <translation>&amp;Son açılanlar</translation>
     </message>
     <message>
         <source>Open &amp;URL...</source>
@@ -1996,6 +2147,10 @@ Süre: {1}</translation>
     <message>
         <source>Open &amp;YouTube Stream...</source>
         <translation>&amp;YouTube akışı aç...</translation>
+    </message>
+    <message>
+        <source>Open Folder</source>
+        <translation>Klasör aç</translation>
     </message>
     <message>
         <source>Open Media File</source>

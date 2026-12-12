@@ -28,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.util.TimeFormat
 
@@ -49,8 +51,22 @@ fun MiniPlayer(
     artwork: Bitmap? = null
 ) {
     val current = state.current ?: return
+    val lang = LocalStrings.current.language
     val playbackStateText = if (state.isPlaying) str("state_playing") else str("state_paused")
-    val openLabel = "${str("mini_player")}: ${current.displayTitle}, $playbackStateText"
+    val spokenProgress = buildString {
+        append(TimeFormat.spokenDuration(state.positionMs, lang))
+        if (state.durationMs > 0L) {
+            append(" / ")
+            append(TimeFormat.spokenDuration(state.durationMs, lang))
+        }
+    }
+    val openLabel = buildList {
+        add("${str("mini_player")}: ${current.displayTitle}")
+        if (state.artist.isNotBlank()) add(state.artist)
+        add(playbackStateText)
+        add(spokenProgress)
+        if (state.isBuffering) add(str("buffering"))
+    }.joinToString(", ")
     val timeSummary = buildString {
         if (state.artist.isNotBlank()) {
             append(state.artist)
@@ -85,6 +101,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.5.dp)
+                    .clearAndSetSemantics {}
             )
             Row(
                 modifier = Modifier
@@ -155,6 +172,7 @@ fun MiniPlayer(
                     SmallIconButton(
                         icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                         description = if (state.isPlaying) str("pause") else str("play"),
+                        stateDescription = playbackStateText,
                         onClick = onPlayPause
                     )
                 }

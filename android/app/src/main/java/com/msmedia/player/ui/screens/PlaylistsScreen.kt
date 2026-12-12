@@ -35,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,7 @@ import androidx.compose.foundation.lazy.items
 import com.msmedia.player.data.MediaRef
 import com.msmedia.player.data.SmartPlaylistBuilder
 import com.msmedia.player.data.SmartPlaylists
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
@@ -58,6 +62,8 @@ import com.msmedia.player.ui.components.SectionTitle
 import com.msmedia.player.ui.components.SmallIconButton
 import com.msmedia.player.ui.components.SurfaceCard
 import com.msmedia.player.ui.components.Tag
+import com.msmedia.player.ui.components.accessibleClick
+import com.msmedia.player.ui.components.hapticClick
 import com.msmedia.player.ui.components.itemsCountLabel
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.util.TimeFormat
@@ -492,8 +498,24 @@ private fun QueueRow(
     onDown: () -> Unit,
     onRemove: () -> Unit
 ) {
-    SurfaceCard(onClick = onPlay) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val lang = LocalStrings.current.language
+    val spokenDur = if (ref.durationMs > 0L) TimeFormat.spokenDuration(ref.durationMs, lang) else ""
+    val playAction = hapticClick(onPlay)
+    val rowLabel = listOfNotNull(
+        str("track_position", index + 1, count),
+        ref.displayTitle,
+        if (current) str("now_playing") else null,
+        spokenDur.takeIf(String::isNotBlank)
+    ).joinToString(". ")
+
+    SurfaceCard(selected = current) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .accessibleClick(label = rowLabel, action = playAction, selected = current),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 "${index + 1}",
                 style = MaterialTheme.typography.bodySmall,
@@ -575,8 +597,13 @@ private fun SmartPlaylistCard(
         SmartPlaylists.RECENTLY_ADDED -> AppIcons.Clock
         else -> AppIcons.History
     }
+    val playDesc = "${str("play")}: $label"
+    val addDesc = "${str("add_to_queue")}: $label"
     SurfaceCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 icon,
                 contentDescription = null,
@@ -608,16 +635,22 @@ private fun SmartPlaylistCard(
                 FilledTonalButton(
                     onClick = onPlay,
                     enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = playDesc }
                 ) {
-                    Text(str("play"))
+                    Text(str("play"), modifier = Modifier.clearAndSetSemantics {})
                 }
                 OutlinedButton(
                     onClick = onAddToQueue,
                     enabled = count > 0,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = addDesc }
                 ) {
-                    Text(str("add_to_queue"))
+                    Text(str("add_to_queue"), modifier = Modifier.clearAndSetSemantics {})
                 }
             }
         } else {
@@ -635,8 +668,14 @@ private fun SmartPlaylistCard(
                         .weight(1f)
                         .fillMaxHeight()
                         .heightIn(min = 48.dp)
+                        .semantics { contentDescription = playDesc }
                 ) {
-                    Text(str("play"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        str("play"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
                 }
                 OutlinedButton(
                     onClick = onAddToQueue,
@@ -645,8 +684,14 @@ private fun SmartPlaylistCard(
                         .weight(1f)
                         .fillMaxHeight()
                         .heightIn(min = 48.dp)
+                        .semantics { contentDescription = addDesc }
                 ) {
-                    Text(str("add_to_queue"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        str("add_to_queue"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
                 }
             }
         }
@@ -665,8 +710,18 @@ private fun PlaylistCard(
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
-    SurfaceCard(onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val openDesc = "${str("open_playlist")}: $name"
+    val playDesc = "${str("play")}: $name"
+    val addFilesDesc = "${str("add_files")}: $name"
+    val addQueueDesc = "${str("add_to_queue")}: $name"
+    val renameDesc = "${str("rename")}: $name"
+    val deleteDesc = "${str("delete")}: $name"
+
+    SurfaceCard {
+        Row(
+            modifier = Modifier.semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Icon(
                 AppIcons.Queue,
                 contentDescription = null,
@@ -695,23 +750,55 @@ private fun PlaylistCard(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("open_playlist"))
+            TextButton(
+                onClick = onOpen,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = openDesc }
+            ) {
+                Text(str("open_playlist"), modifier = Modifier.clearAndSetSemantics {})
             }
-            TextButton(onClick = onPlay, enabled = count > 0, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("play"))
+            TextButton(
+                onClick = onPlay,
+                enabled = count > 0,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = playDesc }
+            ) {
+                Text(str("play"), modifier = Modifier.clearAndSetSemantics {})
             }
-            TextButton(onClick = onAddFiles, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("add_files"))
+            TextButton(
+                onClick = onAddFiles,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = addFilesDesc }
+            ) {
+                Text(str("add_files"), modifier = Modifier.clearAndSetSemantics {})
             }
-            TextButton(onClick = onAddToQueue, enabled = count > 0, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("add_to_queue"))
+            TextButton(
+                onClick = onAddToQueue,
+                enabled = count > 0,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = addQueueDesc }
+            ) {
+                Text(str("add_to_queue"), modifier = Modifier.clearAndSetSemantics {})
             }
-            TextButton(onClick = onRename, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("rename"))
+            TextButton(
+                onClick = onRename,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = renameDesc }
+            ) {
+                Text(str("rename"), modifier = Modifier.clearAndSetSemantics {})
             }
-            TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(str("delete"))
+            TextButton(
+                onClick = onDelete,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = deleteDesc }
+            ) {
+                Text(str("delete"), modifier = Modifier.clearAndSetSemantics {})
             }
         }
     }

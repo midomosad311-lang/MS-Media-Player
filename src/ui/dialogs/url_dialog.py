@@ -38,6 +38,7 @@ class UrlDialog(QDialog):
         options_layout = QHBoxLayout()
 
         self.type_combo = QComboBox()
+        self.type_combo.setAccessibleName(self.tr("Stream Type:"))
         self.type_combo.addItems([
             self.tr("Auto Detect"),
             self.tr("HTTP/HTTPS"),
@@ -84,6 +85,7 @@ class UrlDialog(QDialog):
         recent_layout = QHBoxLayout()
         recent_layout.addWidget(QLabel(self.tr("Recent:")))
         self.recent_combo = QComboBox()
+        self.recent_combo.setAccessibleName(self.tr("Recent:"))
         self.recent_combo.addItem(self.tr("Select recent URL"))
         self.recent_combo.currentTextChanged.connect(self._on_recent_selected)
         recent_layout.addWidget(self.recent_combo)

@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmedia.player.data.DeviceMediaItem
 import com.msmedia.player.data.LibrarySortOrder
 import com.msmedia.player.data.MediaLibraryFilter
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
 import com.msmedia.player.ui.Tabs
@@ -64,6 +66,8 @@ import com.msmedia.player.ui.components.SelectableChip
 import com.msmedia.player.ui.components.SmallIconButton
 import com.msmedia.player.ui.components.SurfaceCard
 import com.msmedia.player.ui.components.Tag
+import com.msmedia.player.ui.components.accessibleClick
+import com.msmedia.player.ui.components.hapticClick
 import com.msmedia.player.ui.components.itemsCountLabel
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.util.LocalMediaThumbnail
@@ -165,16 +169,19 @@ fun LibraryScreen(
                     SelectableChip(
                         label = "${str("search_type_video")} (${library.videoItems.size})",
                         selected = activeTab == LIB_TAB_VIDEO,
+                        role = Role.Tab,
                         onClick = { activeTab = LIB_TAB_VIDEO }
                     )
                     SelectableChip(
                         label = "${str("search_type_audio")} (${library.audioItems.size})",
                         selected = activeTab == LIB_TAB_AUDIO,
+                        role = Role.Tab,
                         onClick = { activeTab = LIB_TAB_AUDIO }
                     )
                     SelectableChip(
                         label = "${str("library_folders")} (${folders.size})",
                         selected = activeTab == LIB_TAB_FOLDERS,
+                        role = Role.Tab,
                         onClick = { activeTab = LIB_TAB_FOLDERS }
                     )
                 }
@@ -259,40 +266,50 @@ fun LibraryScreen(
                 }
             } else {
                 itemsIndexed(folders, key = { _, pair -> "folder:${pair.first}" }) { _, (folderName, list) ->
-                    SurfaceCard(
-                        onClick = { selectedFolder = folderName },
-                        accessibilityLabel = "$folderName. ${itemsCountLabel(list.size)}"
-                    ) {
+                    val folderCountLabel = itemsCountLabel(list.size)
+                    val openFolderAction = hapticClick { selectedFolder = folderName }
+                    SurfaceCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                                contentAlignment = Alignment.Center
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .accessibleClick(
+                                        label = "$folderName. $folderCountLabel",
+                                        action = openFolderAction
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    AppIcons.Folder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    folderName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    itemsCountLabel(list.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        AppIcons.Folder,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        folderName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        folderCountLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             SmallIconButton(
                                 icon = AppIcons.PlayArrow,
@@ -341,22 +358,26 @@ fun LibraryScreen(
                     SelectableChip(
                         label = str("search_sort_recent"),
                         selected = sortOrder == LibrarySortOrder.DATE_ADDED,
+                        role = Role.RadioButton,
                         onClick = { sortOrderName = LibrarySortOrder.DATE_ADDED.name }
                     )
                     SelectableChip(
                         label = str("search_sort_name"),
                         selected = sortOrder == LibrarySortOrder.TITLE,
+                        role = Role.RadioButton,
                         onClick = { sortOrderName = LibrarySortOrder.TITLE.name }
                     )
                     SelectableChip(
                         label = str("library_sort_duration"),
                         selected = sortOrder == LibrarySortOrder.DURATION,
+                        role = Role.RadioButton,
                         onClick = { sortOrderName = LibrarySortOrder.DURATION.name }
                     )
                     if (activeTab == LIB_TAB_AUDIO || selectedFolder != null) {
                         SelectableChip(
                             label = str("library_sort_artist"),
                             selected = sortOrder == LibrarySortOrder.ARTIST,
+                            role = Role.RadioButton,
                             onClick = { sortOrderName = LibrarySortOrder.ARTIST.name }
                         )
                     }
@@ -443,13 +464,14 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun LibraryMediaCard(
+internal fun LibraryMediaCard(
     item: DeviceMediaItem,
     favorite: Boolean,
     onPlay: () -> Unit,
     onAddToQueue: () -> Unit,
     onToggleFavorite: () -> Unit
 ) {
+    val lang = LocalStrings.current.language
     val metaLine = buildList {
         if (item.artist.isNotBlank()) add(item.artist)
         if (item.album.isNotBlank()) add(item.album)
@@ -457,70 +479,83 @@ private fun LibraryMediaCard(
         if (item.folder.isNotBlank()) add(item.folder)
     }.distinctBy { it.lowercase() }.joinToString(" · ")
     val durationText = if (item.durationMs > 0L) TimeFormat.formatTime(item.durationMs) else ""
+    val spokenDurationText = if (item.durationMs > 0L) TimeFormat.spokenDuration(item.durationMs, lang) else ""
+    val mediaTypeLabel = if (item.isVideo) str("history_type_video") else str("history_type_audio")
+    val playCardLabel = listOf(item.title, mediaTypeLabel, metaLine, spokenDurationText)
+        .filter(String::isNotBlank)
+        .joinToString(". ")
+    val playAction = hapticClick(onPlay)
 
-    SurfaceCard(
-        onClick = onPlay,
-        accessibilityLabel = listOf(item.title, metaLine, durationText)
-            .filter(String::isNotBlank)
-            .joinToString(". ")
-    ) {
+    SurfaceCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
+            Row(
                 modifier = Modifier
-                    .width(if (item.isVideo) 84.dp else 52.dp)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .weight(1f)
+                    .heightIn(min = 52.dp)
+                    .accessibleClick(
+                        label = playCardLabel,
+                        action = playAction
+                    ),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                LocalMediaThumbnail(
-                    uri = item.uri,
-                    isVideo = item.isVideo,
-                    fallbackIcon = if (item.isVideo) AppIcons.Video else AppIcons.MusicNote,
-                    modifier = Modifier.fillMaxWidth().fillMaxHeight()
-                )
-                if (item.isVideo && durationText.isNotBlank()) {
-                    Surface(
-                        color = Color(0xCC000000),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(4.dp)
-                    ) {
-                        Text(
-                            text = durationText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                        )
+                Box(
+                    modifier = Modifier
+                        .width(if (item.isVideo) 84.dp else 52.dp)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                ) {
+                    LocalMediaThumbnail(
+                        uri = item.uri,
+                        isVideo = item.isVideo,
+                        fallbackIcon = if (item.isVideo) AppIcons.Video else AppIcons.MusicNote,
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                    )
+                    if (item.isVideo && durationText.isNotBlank()) {
+                        Surface(
+                            color = Color(0xCC000000),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                        ) {
+                            Text(
+                                text = durationText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
                     }
                 }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (metaLine.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = metaLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-                }
-                if (!item.isVideo && durationText.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Tag(durationText)
+                    if (metaLine.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = metaLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!item.isVideo && durationText.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Tag(durationText)
+                    }
                 }
             }
             SmallIconButton(
                 icon = if (favorite) AppIcons.HeartFilled else AppIcons.Heart,
-                description = if (favorite) str("remove_favorite") else str("add_favorite"),
+                description = "${if (favorite) str("remove_favorite") else str("add_favorite")}: ${item.title}",
+                checked = favorite,
                 onClick = onToggleFavorite
             )
             SmallIconButton(

@@ -101,7 +101,7 @@ class PlaylistWidget(QWidget):
 
         # Status
         self.status_label = QLabel(self.tr("0 items"))
-        self.status_label.setStyleSheet("color: #888; font-size: 11px;")
+        self.status_label.setStyleSheet("font-size: 11px;")
         layout.addWidget(self.status_label)
 
     def _connect_signals(self):
@@ -182,9 +182,13 @@ class PlaylistWidget(QWidget):
             self.playlist_manager.set_current_index(row)
 
     def _on_item_double_clicked(self, item: QListWidgetItem):
-        """Handle item double click"""
+        """Handle item double click: select and actually play the item."""
         index = self.list_widget.row(item)
         self.playlist_manager.set_current_index(index)
+        path = self.playlist_manager.get_current_path()
+        win = self.window()
+        if path and hasattr(win, "load_file"):
+            win.load_file(path)
 
     def _show_context_menu(self, position):
         """Show context menu"""
@@ -216,6 +220,10 @@ class PlaylistWidget(QWidget):
         current_row = self.list_widget.currentRow()
         if current_row >= 0:
             self.playlist_manager.set_current_index(current_row)
+            path = self.playlist_manager.get_current_path()
+            win = self.window()
+            if path and hasattr(win, "load_file"):
+                win.load_file(path)
 
     def _add_files(self):
         """Add files to playlist"""
@@ -297,12 +305,25 @@ class PlaylistWidget(QWidget):
                     self.playlist_manager.move_item(row, row + 1)
 
     def retranslate(self):
-        """Retranslate UI"""
-        self.title_label.setText(self.tr("Playlist"))
+        """Retranslate UI and accessible labels"""
+        folder = self._folder_name()
+        if folder:
+            self.title_label.setText(self.tr("Default playlist: {0}").format(folder))
+        else:
+            self.title_label.setText(self.tr("Playlist"))
         self.add_btn.setToolTip(self.tr("Add files"))
         self.add_url_btn.setToolTip(self.tr("Add URL"))
         self.remove_btn.setToolTip(self.tr("Remove selected"))
         self.clear_btn.setToolTip(self.tr("Clear playlist"))
         self.save_btn.setToolTip(self.tr("Save playlist"))
         self.load_btn.setToolTip(self.tr("Load playlist"))
+        self.accessibility.setup_widget_accessibility(self.add_btn, self.tr("Add Files"), self.tr("Add media files to playlist"))
+        self.accessibility.setup_widget_accessibility(self.add_url_btn, self.tr("Add URL"), self.tr("Add network stream"))
+        self.accessibility.setup_widget_accessibility(self.remove_btn, self.tr("Remove"), self.tr("Remove selected items"))
+        self.accessibility.setup_widget_accessibility(self.clear_btn, self.tr("Clear"), self.tr("Clear entire playlist"))
+        self.accessibility.setup_widget_accessibility(self.save_btn, self.tr("Save"), self.tr("Save playlist as M3U"))
+        self.accessibility.setup_widget_accessibility(self.load_btn, self.tr("Load"), self.tr("Load M3U playlist"))
+        self.accessibility.setup_widget_accessibility(
+            self.list_widget, self.tr("Playlist Items"), self.tr("List of media files in playlist")
+        )
         self._update_status()

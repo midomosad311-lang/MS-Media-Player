@@ -4,8 +4,12 @@
   <context>
     <name>MediaPlayerApplication</name>
     <message>
-        <source>Audio delay: {0} s</source>
-        <translation>Retardo de audio: {0} s</translation>
+        <source>Audio delay: {0} ms</source>
+        <translation>Retraso de audio: {0} ms</translation>
+    </message>
+    <message>
+        <source>Error: {0}</source>
+        <translation>Error: {0}</translation>
     </message>
     <message>
         <source>Muted</source>
@@ -169,6 +173,10 @@
         <translation>Ecualizador</translation>
     </message>
     <message>
+        <source>Equalizer Preset</source>
+        <translation>Preajuste del ecualizador</translation>
+    </message>
+    <message>
         <source>Flat</source>
         <translation>Plano</translation>
     </message>
@@ -209,6 +217,10 @@
         <translation>Pop</translation>
     </message>
     <message>
+        <source>Preamp</source>
+        <translation>Preamplificador</translation>
+    </message>
+    <message>
         <source>Preamp:</source>
         <translation>Preamplificador:</translation>
     </message>
@@ -235,6 +247,10 @@
     <message>
         <source>Soft</source>
         <translation>Suave</translation>
+    </message>
+    <message>
+        <source>Soft Rock</source>
+        <translation>Rock suave</translation>
     </message>
     <message>
         <source>Techno</source>
@@ -1504,6 +1520,10 @@ Duración: {1}</translation>
         <translation>Subtítulos</translation>
     </message>
     <message>
+        <source>Subtitles (Ctrl+Shift+S)</source>
+        <translation>Subtítulos (Ctrl+Shift+S)</translation>
+    </message>
+    <message>
         <source>Total Duration</source>
         <translation>Duración total</translation>
     </message>
@@ -1514,6 +1534,10 @@ Duración: {1}</translation>
     <message>
         <source>Volume</source>
         <translation>Volumen</translation>
+    </message>
+    <message>
+        <source>{0}% | Remaining: -{1}</source>
+        <translation>{0}% | Restante: -{1}</translation>
     </message>
   </context>
   <context>
@@ -1684,6 +1708,81 @@ Duración: {1}</translation>
     </message>
   </context>
   <context>
+    <name>SubtitleSettingsPanel</name>
+    <message>
+        <source>Export Subtitles</source>
+        <translation>Exportar subtítulos</translation>
+    </message>
+    <message>
+        <source>Load Subtitle</source>
+        <translation>Cargar subtítulo</translation>
+    </message>
+    <message>
+        <source>Load Subtitle...</source>
+        <translation>Cargar subtítulo...</translation>
+    </message>
+    <message>
+        <source>Paragraph by Paragraph</source>
+        <translation>Párrafo por párrafo</translation>
+    </message>
+    <message>
+        <source>Real-time Sync</source>
+        <translation>Sincronización en tiempo real</translation>
+    </message>
+    <message>
+        <source>Select Subtitle...</source>
+        <translation>Seleccionar subtítulo...</translation>
+    </message>
+    <message>
+        <source>Select subtitle track</source>
+        <translation>Seleccionar pista de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle Delay</source>
+        <translation>Retraso de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle Files (*.srt *.ass *.ssa *.vtt *.sub);;All Files (*.*)</source>
+        <translation>Archivos de subtítulos (*.srt *.ass *.ssa *.vtt *.sub);;Todos los archivos (*.*)</translation>
+    </message>
+    <message>
+        <source>Subtitle Options</source>
+        <translation>Opciones de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle Options...</source>
+        <translation>Opciones de subtítulos...</translation>
+    </message>
+    <message>
+        <source>Subtitle Track</source>
+        <translation>Pista de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle offset</source>
+        <translation>Desfase de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle options</source>
+        <translation>Opciones de subtítulos</translation>
+    </message>
+    <message>
+        <source>Subtitle synchronization mode</source>
+        <translation>Modo de sincronización de subtítulos</translation>
+    </message>
+    <message>
+        <source>Synchronization Mode</source>
+        <translation>Modo de sincronización</translation>
+    </message>
+    <message>
+        <source>Toggle Subtitles</source>
+        <translation>Alternar subtítulos</translation>
+    </message>
+    <message>
+        <source>Toggle subtitles (Ctrl+T)</source>
+        <translation>Alternar subtítulos (Ctrl+T)</translation>
+    </message>
+  </context>
+  <context>
     <name>MainWindow</name>
     <message>
         <source>&amp;Audio</source>
@@ -1766,8 +1865,16 @@ Duración: {1}</translation>
         <translation>Bucle A-B</translation>
     </message>
     <message>
-        <source>A-B Loop toggled</source>
-        <translation>Bucle A-B activado/desactivado</translation>
+        <source>A-B Loop active: {0} to {1}</source>
+        <translation>Bucle A-B activo: de {0} a {1}</translation>
+    </message>
+    <message>
+        <source>A-B Loop cleared</source>
+        <translation>Bucle A-B desactivado</translation>
+    </message>
+    <message>
+        <source>A-B Loop point A set at {0}</source>
+        <translation>Punto A del bucle A-B establecido en {0}</translation>
     </message>
     <message>
         <source>About</source>
@@ -1846,12 +1953,20 @@ Duración: {1}</translation>
         <translation>Chino</translation>
     </message>
     <message>
+        <source>Clear Recent</source>
+        <translation>Borrar recientes</translation>
+    </message>
+    <message>
         <source>Crop</source>
         <translation>Recortar</translation>
     </message>
     <message>
         <source>Dark Theme</source>
         <translation>Tema Oscuro</translation>
+    </message>
+    <message>
+        <source>Default</source>
+        <translation>Predeterminado</translation>
     </message>
     <message>
         <source>Default playlist: {0} ({1} items)</source>
@@ -1900,6 +2015,10 @@ Duración: {1}</translation>
     <message>
         <source>Failed to save snapshot</source>
         <translation>No se pudo guardar la captura</translation>
+    </message>
+    <message>
+        <source>File not found</source>
+        <translation>Archivo no encontrado</translation>
     </message>
     <message>
         <source>Forward</source>
@@ -1974,8 +2093,20 @@ Duración: {1}</translation>
         <translation>Silencio</translation>
     </message>
     <message>
+        <source>No audio tracks available</source>
+        <translation>No hay pistas de audio disponibles</translation>
+    </message>
+    <message>
         <source>No media file loaded</source>
         <translation>No hay ningún archivo multimedia cargado</translation>
+    </message>
+    <message>
+        <source>No media files found in folder</source>
+        <translation>No se encontraron archivos multimedia en la carpeta</translation>
+    </message>
+    <message>
+        <source>No media loaded</source>
+        <translation>No hay medios cargados</translation>
     </message>
     <message>
         <source>No next file</source>
@@ -1986,8 +2117,28 @@ Duración: {1}</translation>
         <translation>No hay archivo anterior</translation>
     </message>
     <message>
+        <source>No recent files</source>
+        <translation>No hay archivos recientes</translation>
+    </message>
+    <message>
+        <source>No subtitle loaded</source>
+        <translation>No hay subtítulos cargados</translation>
+    </message>
+    <message>
+        <source>No subtitle tracks available</source>
+        <translation>No hay pistas de subtítulos disponibles</translation>
+    </message>
+    <message>
         <source>Normal Speed</source>
         <translation>Velocidad Normal</translation>
+    </message>
+    <message>
+        <source>Open &amp;Folder...</source>
+        <translation>Abrir &amp;carpeta...</translation>
+    </message>
+    <message>
+        <source>Open &amp;Recent</source>
+        <translation>Abrir &amp;recientes</translation>
     </message>
     <message>
         <source>Open &amp;URL...</source>
@@ -1996,6 +2147,10 @@ Duración: {1}</translation>
     <message>
         <source>Open &amp;YouTube Stream...</source>
         <translation>Abrir flujo de &amp;YouTube...</translation>
+    </message>
+    <message>
+        <source>Open Folder</source>
+        <translation>Abrir carpeta</translation>
     </message>
     <message>
         <source>Open Media File</source>

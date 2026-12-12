@@ -85,6 +85,10 @@ class MediaEngine(QObject):
         self._ended_emitted = False
         self._last_duration_check = 0.0
 
+        # A-B loop bounds in seconds (None when unset)
+        self.ab_loop_a: Optional[float] = None
+        self.ab_loop_b: Optional[float] = None
+
         # Lazy VLC initialization flag
         self._vlc_initialized = False
 
@@ -153,6 +157,8 @@ class MediaEngine(QObject):
             # the seek bar / announcements never show stale values for the new
             # file (the real duration arrives once VLC has parsed it).
             self.duration = 0.0
+            self.ab_loop_a = None
+            self.ab_loop_b = None
             self.stop()
 
             # Create media
@@ -570,6 +576,12 @@ class MediaEngine(QObject):
                     time_ms = self.player.get_time()
                     if time_ms >= 0:
                         self.position = time_ms / 1000.0
+                        # Enforce A-B loop when both bounds are set
+                        if (self.ab_loop_a is not None and self.ab_loop_b is not None
+                                and self.ab_loop_b > self.ab_loop_a
+                                and self.position >= self.ab_loop_b):
+                            self.player.set_time(int(self.ab_loop_a * 1000))
+                            self.position = self.ab_loop_a
                         self.position_changed.emit(self.position, self.duration)
                 except Exception as e:
                     print(f"get_time ERROR: {e}")
@@ -671,10 +683,10 @@ class MediaEngine(QObject):
             return False
 
     def set_subtitle_delay(self, delay_ms: int):
-        """Set subtitle delay in milliseconds"""
+        """Set subtitle delay in milliseconds (libVLC expects microseconds)."""
         self._subtitle_delay_ms = int(delay_ms)
         if self.player:
-            self.player.video_set_spu_delay(self._subtitle_delay_ms)
+            self.player.video_set_spu_delay(self._subtitle_delay_ms * 1000)
 
     def get_subtitle_delay(self) -> int:
         """Return the current subtitle delay in milliseconds."""
@@ -685,32 +697,55 @@ class MediaEngine(QObject):
         self.set_subtitle_delay(self.get_subtitle_delay() + int(delta_ms))
         return self.get_subtitle_delay()
 
-    def set_audio_sync(self, seconds: int):
-        """Set the audio delay in *seconds* (may be negative) and remember it."""
-        seconds = int(seconds)
-        self.settings.set_audio_sync(seconds)
+    def set_audio_sync(self, delay_ms: int):
+        """Set the audio delay in *milliseconds* (may be negative) and remember it."""
+        delay_ms = int(delay_ms)
+        self.settings.set_audio_sync(delay_ms)
         if self.player:
-            self.player.audio_set_delay(seconds * 1000)  # ms
+            self.player.audio_set_delay(delay_ms * 1000)  # libVLC expects microseconds
 
     def get_audio_sync(self) -> int:
-        """Return the current audio delay in seconds."""
+        """Return the current audio delay in milliseconds."""
         return int(self.settings.get_audio_sync())
 
+    # A-B Loop
+    def toggle_ab_loop(self) -> tuple:
+        """Cycle A-B loop: set A -> set B -> clear. Returns (stage, a, b)."""
+        now = self.get_time()
+        if self.ab_loop_a is None:
+            self.ab_loop_a = now
+            self.ab_loop_b = None
+            return ("set_a", self.ab_loop_a, None)
+        if self.ab_loop_b is None:
+            if now <= self.ab_loop_a + 0.1:
+                self.ab_loop_b = min(self.duration, self.ab_loop_a + 1.0) if self.duration > 0 else self.ab_loop_a + 1.0
+            else:
+                self.ab_loop_b = now
+            return ("set_b", self.ab_loop_a, self.ab_loop_b)
+        self.ab_loop_a = None
+        self.ab_loop_b = None
+        return ("cleared", None, None)
+
+    def clear_ab_loop(self):
+        """Clear any active A-B loop."""
+        self.ab_loop_a = None
+        self.ab_loop_b = None
+
     # Video adjustments
-    def set_aspect_ratio(self, ratio: str):
-        """Set aspect ratio (e.g., '16:9', '4:3')"""
+    def set_aspect_ratio(self, ratio: Optional[str]):
+        """Set aspect ratio (e.g., '16:9', '4:3') or None/'' to reset to default."""
         if self.player:
-            self.player.video_set_aspect_ratio(ratio)
+            self.player.video_set_aspect_ratio(ratio if ratio else None)
 
     def set_scale(self, scale: float):
         """Set video scale"""
         if self.player:
             self.player.video_set_scale(scale)
 
-    def set_crop(self, crop: str):
-        """Set video crop"""
+    def set_crop(self, crop: Optional[str]):
+        """Set video crop geometry (e.g., '16:9', '4:3') or None/'' to reset to default."""
         if self.player:
-            self.player.video_set_crop(crop)
+            self.player.video_set_crop_geometry(crop if crop else None)
 
     def take_snapshot(self, file_path: str) -> bool:
         """Take video snapshot"""
@@ -722,38 +757,86 @@ class MediaEngine(QObject):
         return False
 
     # Equalizer
+    def get_equalizer_presets(self) -> List[str]:
+        """Return available libVLC equalizer preset names."""
+        try:
+            import vlc
+            count = vlc.libvlc_audio_equalizer_get_preset_count()
+            names = []
+            for i in range(count):
+                raw = vlc.libvlc_audio_equalizer_get_preset_name(i)
+                if raw:
+                    names.append(raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw))
+            return names
+        except Exception:
+            return []
+
     def setup_equalizer(self):
         """Setup equalizer"""
         try:
             import vlc
+            self._ensure_player()
             self.equalizer = vlc.AudioEqualizer()
-            self.player.set_equalizer(self.equalizer)
-        except:
+            if self.player:
+                self.player.set_equalizer(self.equalizer)
+        except Exception:
             pass
 
     def set_equalizer_band(self, band: int, value: float):
         """Set equalizer band value (-20 to 20)"""
+        if not self.equalizer:
+            self.setup_equalizer()
         if self.equalizer:
-            self.equalizer.set_amp_at_index(value, band)
+            self.equalizer.set_amp_at_index(float(value), int(band))
+            if self.player:
+                self.player.set_equalizer(self.equalizer)
+
+    def set_equalizer_preamp(self, value: float):
+        """Set equalizer preamp value (-20 to 20 dB)"""
+        if not self.equalizer:
+            self.setup_equalizer()
+        if self.equalizer:
+            self.equalizer.set_preamp(float(value))
+            if self.player:
+                self.player.set_equalizer(self.equalizer)
+
+    def get_equalizer_preamp(self) -> float:
+        if self.equalizer:
+            return float(self.equalizer.get_preamp())
+        return 0.0
 
     def get_equalizer_band(self, band: int) -> float:
         if self.equalizer:
-            return self.equalizer.get_amp_at_index(band)
+            return float(self.equalizer.get_amp_at_index(int(band)))
         return 0.0
 
-    def set_equalizer_preset(self, preset_name: str):
-        """Set equalizer preset"""
+    def set_equalizer_preset(self, preset_name: str) -> bool:
+        """Set equalizer preset by name (case-insensitive) or integer index."""
         try:
             import vlc
-            presets = vlc.AudioEqualizer.get_preset_names()
-            if preset_name in presets:
-                self.equalizer = vlc.AudioEqualizer.new_from_preset(preset_name)
-                self.player.set_equalizer(self.equalizer)
-        except:
+            self._ensure_player()
+            presets = self.get_equalizer_presets()
+            preset_idx = -1
+            if isinstance(preset_name, int):
+                preset_idx = preset_name
+            else:
+                target = str(preset_name).strip().lower()
+                for idx, name in enumerate(presets):
+                    if name.lower() == target:
+                        preset_idx = idx
+                        break
+            if 0 <= preset_idx < len(presets):
+                self.equalizer = vlc.libvlc_audio_equalizer_new_from_preset(preset_idx)
+                if self.player:
+                    self.player.set_equalizer(self.equalizer)
+                return True
+        except Exception:
             pass
+        return False
 
     def enable_equalizer(self, enabled: bool):
         """Enable/disable equalizer"""
+        self._ensure_player()
         if self.player:
             if enabled and not self.equalizer:
                 self.setup_equalizer()

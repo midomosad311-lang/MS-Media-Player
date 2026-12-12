@@ -1,6 +1,7 @@
 package com.msmedia.player.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmedia.player.data.MediaRef
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
@@ -375,11 +380,13 @@ fun SearchScreen(
                 SelectableChip(
                     label = str("youtube_search_tab"),
                     selected = mode == MODE_YOUTUBE,
+                    role = Role.Tab,
                     onClick = { mode = MODE_YOUTUBE }
                 )
                 SelectableChip(
                     label = str("local_search_tab"),
                     selected = mode == MODE_LOCAL,
+                    role = Role.Tab,
                     onClick = { mode = MODE_LOCAL }
                 )
             }
@@ -459,23 +466,27 @@ fun SearchScreen(
                 item {
                     SurfaceCard {
                         Column(
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                liveRegion = LiveRegionMode.Polite
-                            },
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = str(ytState.errorKey!!),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.error,
-                                fontWeight = FontWeight.Bold
-                            )
-                            ytState.errorDetail?.takeIf(String::isNotBlank)?.let { detail ->
+                            Column(
+                                modifier = Modifier.semantics(mergeDescendants = true) {
+                                    liveRegion = LiveRegionMode.Polite
+                                },
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
                                 Text(
-                                    text = detail,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = str(ytState.errorKey!!),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                ytState.errorDetail?.takeIf(String::isNotBlank)?.let { detail ->
+                                    Text(
+                                        text = detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
@@ -698,30 +709,34 @@ fun SearchScreen(
 }
 
 @Composable
-private fun YouTubeResultCard(
+internal fun YouTubeResultCard(
     item: YouTubeSearchItem,
     onPlay: () -> Unit,
     onOpenExternal: () -> Unit
 ) {
+    val lang = LocalStrings.current.language
     val durationText = if (item.durationMs > 0L) TimeFormat.formatTime(item.durationMs) else ""
+    val spokenDurationText = if (item.durationMs > 0L) TimeFormat.spokenDuration(item.durationMs, lang) else ""
     val viewsText = YouTubeSearchService.formatCompactCount(item.viewCount)
     val metaLine = listOfNotNull(
         item.channelName.takeIf { it.isNotBlank() },
         viewsText.takeIf { it.isNotBlank() },
         item.publishedText.takeIf { it.isNotBlank() }
     ).joinToString(" · ")
+    val summaryLabel = listOf(item.title, metaLine, spokenDurationText)
+        .filter(String::isNotBlank)
+        .joinToString(". ")
+    val playLabel = "${str("play")}: ${item.title}"
+    val externalLabel = "${str("youtube_open_external")}: ${item.title}"
 
-    SurfaceCard(
-        onClick = onPlay,
-        accessibilityLabel = listOf(item.title, metaLine, durationText)
-            .filter(String::isNotBlank)
-            .joinToString(". ")
-    ) {
+    SurfaceCard {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onPlay)
+                .clearAndSetSemantics {}
         ) {
             RemoteThumbnail(
                 url = item.thumbnailUrl,
@@ -750,22 +765,28 @@ private fun YouTubeResultCard(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (metaLine.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics { contentDescription = summaryLabel }
+        ) {
             Text(
-                text = metaLine,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                text = item.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (metaLine.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Spacer(Modifier.height(10.dp))
         Row(
@@ -778,18 +799,31 @@ private fun YouTubeResultCard(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
+                    .semantics { contentDescription = playLabel }
             ) {
                 Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(str("play"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    str("play"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
             }
             OutlinedButton(
                 onClick = onOpenExternal,
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = externalLabel }
             ) {
                 Icon(AppIcons.ExternalLink, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(str("youtube_open_external"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    str("youtube_open_external"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {}
+                )
             }
         }
     }
@@ -820,6 +854,7 @@ private fun FilterChips(
                 SelectableChip(
                     label = label,
                     selected = selected == value,
+                    role = Role.RadioButton,
                     onClick = { onSelect(value) }
                 )
             }

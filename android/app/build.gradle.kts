@@ -24,12 +24,12 @@ fun escapedBuildConfigString(value: String): String =
 
 android {
     namespace = "com.msmedia.player"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.msmedia.player"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = 23
+        targetSdk = 37
         versionCode = 41
         versionName = appVersionName
         vectorDrawables.useSupportLibrary = true
@@ -119,7 +119,7 @@ dependencies {
     implementation(composeBom)
     androidTestImplementation(composeBom)
 
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

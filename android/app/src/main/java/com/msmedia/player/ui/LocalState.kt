@@ -44,4 +44,5 @@ object Tabs {
     const val SEARCH = 5
     const val HISTORY = 6
     const val LIBRARY = 7
+    const val INCOMPLETE = 8
 }

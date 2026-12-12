@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,12 +45,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.msmedia.player.data.MediaRef
-import com.msmedia.player.data.Themes
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
@@ -57,23 +61,28 @@ import com.msmedia.player.ui.LocalAppSettings
 import com.msmedia.player.ui.Tabs
 import com.msmedia.player.ui.components.ActionTile
 import com.msmedia.player.ui.components.AppIcons
+import com.msmedia.player.ui.components.AppModalBottomSheet
 import com.msmedia.player.ui.components.GradientHero
+import com.msmedia.player.ui.components.LanguageSwitcherDialog
 import com.msmedia.player.ui.components.PageHeader
 import com.msmedia.player.ui.components.ScreenList
 import com.msmedia.player.ui.components.SectionTitle
+import com.msmedia.player.ui.components.SettingRow
+import com.msmedia.player.ui.components.SheetHeaderWithClose
 import com.msmedia.player.ui.components.SmallIconButton
 import com.msmedia.player.ui.components.SurfaceCard
-import com.msmedia.player.ui.components.accessibleActionSemantics
-import com.msmedia.player.ui.components.hapticClick
+import com.msmedia.player.ui.components.itemsCountLabel
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.ui.theme.MSMediaBrand
-import com.msmedia.player.ui.theme.isResolvedDarkTheme
 import com.msmedia.player.util.LocalMediaThumbnail
 import com.msmedia.player.util.TimeFormat
 
 private data class HomeTileDef(
     val icon: ImageVector,
     val title: String,
+    val subtitle: String? = null,
+    val badgeText: String? = null,
+    val badgeAccessibilityLabel: String? = null,
     val accent: Color,
     val onClick: () -> Unit
 )
@@ -83,68 +92,66 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
     val settings = LocalAppSettings.current
     val actions = LocalAppActions.current
     val library by vm.mediaLibrary.collectAsStateWithLifecycle()
+    var showBrowseMediaSheet by remember { mutableStateOf(false) }
     var showUrlDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         vm.ensureMediaLibraryLoaded()
     }
 
-    val isDark = isResolvedDarkTheme(settings.theme)
-    val session = settings.lastSession
-    val sessionCurrent = session.items.getOrNull(session.index)
     val fontScale = LocalDensity.current.fontScale
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val columns = when {
-        screenWidthDp >= 720 && fontScale < 1.5f -> 3
+        screenWidthDp >= 720 && fontScale < 1.5f -> 2
         screenWidthDp < 340 || fontScale >= 1.85f -> 1
         else -> 2
     }
 
-    val quickActions = listOf(
+    val lang = LocalStrings.current.language
+    val incompleteCount = settings.incompleteItems.size
+    val incompleteBadgeA11y = incompleteCount.takeIf { it > 0 }?.let { itemsCountLabel(it) }
+    val librarySummary = if (library.loadedOnce && library.allItems.isNotEmpty()) {
+        str("library_subtitle", library.videoItems.size, library.audioItems.size)
+    } else {
+        str("home_library_desc")
+    }
+
+    val primaryTiles = listOf(
+        HomeTileDef(
+            icon = AppIcons.BrowseMedia,
+            title = str("browse_media"),
+            subtitle = str("browse_media_desc"),
+            accent = MaterialTheme.colorScheme.primary,
+            onClick = { showBrowseMediaSheet = true }
+        ),
         HomeTileDef(
             icon = AppIcons.Library,
             title = str("nav_library"),
-            accent = MaterialTheme.colorScheme.primary,
+            subtitle = librarySummary,
+            accent = MaterialTheme.colorScheme.secondary,
             onClick = { actions.requestTab(Tabs.LIBRARY) }
         ),
         HomeTileDef(
-            icon = AppIcons.YouTube,
-            title = str("youtube_search_tab"),
-            accent = MSMediaBrand.YouTubeAccent,
-            onClick = { actions.openYouTubeSearch() }
-        ),
-        HomeTileDef(
-            icon = AppIcons.File,
-            title = str("open_file"),
-            accent = MaterialTheme.colorScheme.secondary,
-            onClick = { actions.pickMedia() }
-        ),
-        HomeTileDef(
-            icon = AppIcons.Folder,
-            title = str("open_folder"),
+            icon = AppIcons.Incomplete,
+            title = str("incomplete_content"),
+            subtitle = str("incomplete_content_desc"),
+            badgeText = incompleteCount.takeIf { it > 0 }?.toString(),
+            badgeAccessibilityLabel = incompleteBadgeA11y,
             accent = MaterialTheme.colorScheme.tertiary,
-            onClick = { actions.pickFolder() }
-        ),
-        HomeTileDef(
-            icon = AppIcons.Link,
-            title = str("open_url"),
-            accent = MaterialTheme.colorScheme.primary,
-            onClick = { showUrlDialog = true }
+            onClick = { actions.requestTab(Tabs.INCOMPLETE) }
         ),
         HomeTileDef(
             icon = AppIcons.History,
             title = str("history_title"),
-            accent = MaterialTheme.colorScheme.secondary,
+            subtitle = str("history_records"),
+            accent = MaterialTheme.colorScheme.primary,
             onClick = { actions.requestTab(Tabs.HISTORY) }
         )
     )
 
-    val recentPreview: List<MediaRef> = remember(settings.recentFiles, library.allItems) {
-        if (settings.recentFiles.isNotEmpty()) {
-            settings.recentFiles.take(6)
-        } else {
-            library.allItems.take(6).map { it.toMediaRef() }
-        }
+    val recentPreview: List<MediaRef> = remember(settings.recentFiles) {
+        settings.recentFiles.take(6)
     }
 
     ScreenList(innerPadding) {
@@ -155,12 +162,9 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
                 icon = AppIcons.BrandMark,
                 actions = {
                     SmallIconButton(
-                        icon = AppIcons.ThemeToggle,
-                        description = if (isDark) str("theme_light") else str("theme_dark"),
-                        onClick = {
-                            val next = if (isDark) Themes.LIGHT else Themes.DARK
-                            vm.updateSettings({ it.copy(theme = next) }, reloadService = false)
-                        }
+                        icon = AppIcons.Language,
+                        description = str("language_switcher_title"),
+                        onClick = { showLanguageDialog = true }
                     )
                     SmallIconButton(
                         icon = AppIcons.Search,
@@ -171,134 +175,54 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
             )
         }
 
-        // Hero Banner: Now Playing OR Continue Last Session OR Ready Brand Banner
-        item {
-            GradientHero {
-                when {
-                    state.current != null -> {
-                        val active = state.current
-                        val progress = if (state.durationMs > 0L) {
-                            (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
-                        } else 0f
-                        Text(
-                            text = if (state.isPlaying) str("state_playing") else str("state_paused"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF7DD3FC)
+        // Active playback banner ONLY when media is actively loaded (no "Continue where you left off" card)
+        if (state.current != null) {
+            item {
+                val active = state.current
+                val progress = if (state.durationMs > 0L) {
+                    (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                GradientHero {
+                    Text(
+                        text = if (state.isPlaying) str("state_playing") else str("state_paused"),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF7DD3FC)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = active.displayTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (state.durationMs > 0L) {
+                        Spacer(Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            color = Color(0xFF38BDF8),
+                            trackColor = Color.White.copy(alpha = 0.22f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .clearAndSetSemantics {}
                         )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = active.displayTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (state.durationMs > 0L) {
-                            Spacer(Modifier.height(10.dp))
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                color = Color(0xFF38BDF8),
-                                trackColor = Color.White.copy(alpha = 0.22f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { actions.requestTab(Tabs.PLAYER) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF38BDF8),
-                                    contentColor = Color(0xFF002438)
-                                ),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(str("nav_player"), fontWeight = FontWeight.Bold)
-                            }
-                        }
                     }
-
-                    sessionCurrent != null -> {
-                        Text(
-                            text = str("resume_last"),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF7DD3FC)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = sessionCurrent.displayTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = str("resume_last_desc", TimeFormat.formatTime(session.positionMs)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        val continueAction = hapticClick {
-                            vm.continueLastSession()
-                            actions.requestTab(Tabs.PLAYER)
-                        }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
-                            onClick = continueAction,
+                            onClick = { actions.requestTab(Tabs.PLAYER) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color(0xFF38BDF8),
                                 contentColor = Color(0xFF002438)
                             ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .accessibleActionSemantics(
-                                    label = str("continue_playing"),
-                                    action = continueAction
-                                )
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(AppIcons.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(str("continue_playing"), fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    else -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = str("home_hero_ready_title"),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = str(
-                                        "library_subtitle",
-                                        library.videoItems.size,
-                                        library.audioItems.size
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Button(
-                                onClick = { actions.requestTab(Tabs.LIBRARY) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF38BDF8),
-                                    contentColor = Color(0xFF002438)
-                                ),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Text(str("nav_library"), fontWeight = FontWeight.Bold)
-                            }
+                            Text(str("nav_player"), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -307,7 +231,7 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
 
         item { SectionTitle(str("home_quick_actions")) }
 
-        quickActions.chunked(columns).forEach { rowTiles ->
+        primaryTiles.chunked(columns).forEach { rowTiles ->
             item {
                 Row(
                     modifier = Modifier
@@ -319,6 +243,9 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
                         ActionTile(
                             icon = tile.icon,
                             title = tile.title,
+                            subtitle = tile.subtitle,
+                            badgeText = tile.badgeText,
+                            badgeAccessibilityLabel = tile.badgeAccessibilityLabel,
                             onClick = tile.onClick,
                             accent = tile.accent,
                             modifier = Modifier
@@ -334,31 +261,20 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
         }
 
         if (recentPreview.isNotEmpty()) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionTitle(
-                        text = if (settings.recentFiles.isNotEmpty()) str("search_source_recent") else str("nav_library"),
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = { actions.requestTab(Tabs.LIBRARY) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(str("nav_library"))
-                    }
-                }
-            }
+            item { SectionTitle(str("search_source_recent")) }
             items(recentPreview, key = { "home_recent:${it.uri}" }) { ref ->
                 val isVideo = ref.mimeType.startsWith("video", ignoreCase = true)
+                val typeLabel = if (isVideo) str("history_type_video") else str("history_type_audio")
+                val spokenDuration = if (ref.durationMs > 0L) TimeFormat.spokenDuration(ref.durationMs, lang) else ""
+                val recentA11yLabel = listOf(ref.displayTitle, typeLabel, spokenDuration)
+                    .filter(String::isNotBlank)
+                    .joinToString(". ")
                 SurfaceCard(
                     onClick = {
                         vm.playMediaRef(ref)
                         actions.requestTab(Tabs.PLAYER)
                     },
-                    accessibilityLabel = ref.displayTitle
+                    accessibilityLabel = recentA11yLabel
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -370,7 +286,9 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
                                 uri = ref.uri,
                                 isVideo = isVideo,
                                 fallbackIcon = if (isVideo) AppIcons.Video else AppIcons.MusicNote,
-                                modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight()
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -401,6 +319,28 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
         }
     }
 
+    if (showBrowseMediaSheet) {
+        BrowseMediaSheet(
+            onOpenFile = {
+                showBrowseMediaSheet = false
+                actions.pickMedia()
+            },
+            onOpenFolder = {
+                showBrowseMediaSheet = false
+                actions.pickFolder()
+            },
+            onOpenUrl = {
+                showBrowseMediaSheet = false
+                showUrlDialog = true
+            },
+            onOpenYouTube = {
+                showBrowseMediaSheet = false
+                actions.openYouTubeSearch()
+            },
+            onDismiss = { showBrowseMediaSheet = false }
+        )
+    }
+
     if (showUrlDialog) {
         OpenStreamUrlDialog(
             onDismiss = { showUrlDialog = false },
@@ -410,6 +350,120 @@ fun HomeScreen(vm: PlayerViewModel, state: PlayerUiState, innerPadding: PaddingV
                 showUrlDialog = false
             }
         )
+    }
+
+    if (showLanguageDialog) {
+        LanguageSwitcherDialog(
+            selectedLanguage = settings.language,
+            onSelect = { vm.setLanguage(it) },
+            onDismiss = { showLanguageDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun BrowseMediaSheet(
+    onOpenFile: () -> Unit,
+    onOpenFolder: () -> Unit,
+    onOpenUrl: () -> Unit,
+    onOpenYouTube: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SheetHeaderWithClose(
+                title = str("browse_media"),
+                subtitle = str("browse_media_sheet_subtitle"),
+                onDismiss = onDismiss
+            )
+            Spacer(Modifier.height(4.dp))
+
+            BrowseMediaSourceCard(
+                icon = AppIcons.File,
+                title = str("open_file"),
+                subtitle = str("browse_source_file_desc"),
+                accent = MaterialTheme.colorScheme.primary,
+                onClick = onOpenFile
+            )
+            BrowseMediaSourceCard(
+                icon = AppIcons.Folder,
+                title = str("open_folder"),
+                subtitle = str("browse_source_folder_desc"),
+                accent = MaterialTheme.colorScheme.secondary,
+                onClick = onOpenFolder
+            )
+            BrowseMediaSourceCard(
+                icon = AppIcons.Link,
+                title = str("open_url"),
+                subtitle = str("browse_source_url_desc"),
+                accent = MaterialTheme.colorScheme.tertiary,
+                onClick = onOpenUrl
+            )
+            BrowseMediaSourceCard(
+                icon = AppIcons.YouTube,
+                title = str("youtube_search_tab"),
+                subtitle = str("browse_source_youtube_desc"),
+                accent = MSMediaBrand.YouTubeAccent,
+                onClick = onOpenYouTube
+            )
+        }
+    }
+}
+
+@Composable
+private fun BrowseMediaSourceCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    SurfaceCard(
+        onClick = onClick,
+        accessibilityLabel = "$title. $subtitle"
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(accent.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = accent
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
     }
 }
 
@@ -424,7 +478,7 @@ private fun OpenStreamUrlDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("open_url_title")) },
+        title = { Text(str("open_url_title"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
@@ -471,11 +525,12 @@ private fun OpenStreamUrlDialog(
                         onOpen(trimmed, title.trim(), addToQueue)
                     }
                 },
-                enabled = url.isNotBlank()
+                enabled = url.isNotBlank(),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) { Text(str("open")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(str("cancel")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("cancel")) }
         }
     )
 }

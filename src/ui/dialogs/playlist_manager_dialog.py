@@ -40,6 +40,7 @@ class PlaylistManagerDialog(QDialog):
         current_layout.addWidget(QLabel(self.tr("Current Playlist")))
 
         self.current_list = QListWidget()
+        self.current_list.setAccessibleName(self.tr("Current Playlist"))
         self.current_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.current_list.setDragDropMode(QAbstractItemView.InternalMove)
         self.current_list.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -76,6 +77,7 @@ class PlaylistManagerDialog(QDialog):
         saved_layout.addWidget(QLabel(self.tr("Custom Playlists")))
 
         self.named_list = QListWidget()
+        self.named_list.setAccessibleName(self.tr("Custom Playlists"))
         self.named_list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.named_list.customContextMenuRequested.connect(self._show_saved_context_menu)
         self.named_list.itemDoubleClicked.connect(self._load_named_playlist_item)
@@ -118,6 +120,7 @@ class PlaylistManagerDialog(QDialog):
         # Contents of the selected named playlist
         saved_layout.addWidget(QLabel(self.tr("Playlist Contents")))
         self.named_items_list = QListWidget()
+        self.named_items_list.setAccessibleName(self.tr("Playlist Contents"))
         self.named_items_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
         saved_layout.addWidget(self.named_items_list)
 
@@ -134,11 +137,11 @@ class PlaylistManagerDialog(QDialog):
         # Sort buttons
         sort_layout = QHBoxLayout()
         self.sort_name_btn = QPushButton(self.tr("Sort by Name"))
-        self.sort_name_btn.clicked.connect(lambda: self.playlist_manager.sort_by_name())
+        self.sort_name_btn.clicked.connect(self._sort_by_name)
         sort_layout.addWidget(self.sort_name_btn)
 
         self.sort_path_btn = QPushButton(self.tr("Sort by Path"))
-        self.sort_path_btn.clicked.connect(lambda: self.playlist_manager.sort_by_path())
+        self.sort_path_btn.clicked.connect(self._sort_by_path)
         sort_layout.addWidget(self.sort_path_btn)
 
         self.shuffle_btn = QPushButton(self.tr("Shuffle"))
@@ -235,6 +238,16 @@ class PlaylistManagerDialog(QDialog):
 
         menu.exec(QCursor.pos())
 
+    def _sort_by_name(self):
+        """Sort playlist by name and refresh view."""
+        self.playlist_manager.sort_by_name()
+        self._update_playlist()
+
+    def _sort_by_path(self):
+        """Sort playlist by path and refresh view."""
+        self.playlist_manager.sort_by_path()
+        self._update_playlist()
+
     def _play_current_item(self, item=None):
         """Play selected/current item"""
         if item is None:
@@ -242,6 +255,10 @@ class PlaylistManagerDialog(QDialog):
         if item:
             row = self.current_list.row(item)
             self.playlist_manager.set_current_index(row)
+            path = self.playlist_manager.get_current_path()
+            parent = self.parent()
+            if path and parent is not None and hasattr(parent, "load_file"):
+                parent.load_file(path)
 
     def _add_files(self):
         """Add files to playlist"""

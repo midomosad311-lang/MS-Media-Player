@@ -14,13 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import com.msmedia.player.i18n.LocalStrings
 import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.util.TimeFormat
 
@@ -58,7 +56,6 @@ data class MoreOptionsCallbacks(
  * never displayed during audio-only playback, while bookmarks remain available
  * for both audio and video.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerMoreOptionsSheet(
     state: PlayerUiState,
@@ -67,14 +64,10 @@ fun PlayerMoreOptionsSheet(
     callbacks: MoreOptionsCallbacks,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isVideo = state.showVideoControls
+    val lang = LocalStrings.current.language
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -83,13 +76,10 @@ fun PlayerMoreOptionsSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp)
         ) {
-            Text(
-                text = str("more_options"),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .padding(bottom = 12.dp)
-                    .semantics { heading() }
+            SheetHeaderWithClose(
+                title = str("more_options"),
+                onDismiss = onDismiss,
+                modifier = Modifier.padding(bottom = 12.dp)
             )
 
             // Common controls (available for both audio and video)
@@ -102,9 +92,16 @@ fun PlayerMoreOptionsSheet(
                     callbacks.onBookmarks()
                 }
             )
+            val sleepRemMs = if (state.sleepActive) {
+                (state.sleepEndsAt - System.currentTimeMillis()).coerceAtLeast(0L)
+            } else 0L
             val sleepStatus = if (state.sleepActive) {
-                val rem = (state.sleepEndsAt - System.currentTimeMillis()).coerceAtLeast(0L)
-                TimeFormat.formatTime(rem)
+                TimeFormat.formatTime(sleepRemMs)
+            } else {
+                str("sleep_off")
+            }
+            val sleepSpokenStatus = if (state.sleepActive) {
+                TimeFormat.spokenDuration(sleepRemMs, lang)
             } else {
                 str("sleep_off")
             }
@@ -112,6 +109,7 @@ fun PlayerMoreOptionsSheet(
                 icon = AppIcons.Sleep,
                 title = str("sleep_timer"),
                 value = sleepStatus,
+                spokenValue = sleepSpokenStatus,
                 active = state.sleepActive,
                 onClick = {
                     onDismiss()
@@ -119,17 +117,28 @@ fun PlayerMoreOptionsSheet(
                 }
             )
             val abActive = state.abA > 0L || state.abB > 0L
-            val abStatus = if (abActive) {
-                val aText = if (state.abA > 0L) TimeFormat.formatTime(state.abA) else "0:00"
-                val bText = if (state.abB > 0L) TimeFormat.formatTime(state.abB) else "—"
-                "$aText – $bText"
-            } else {
-                null
+            val abStatus = when {
+                state.abA > 0L && state.abB > 0L ->
+                    "${TimeFormat.formatTime(state.abA)} – ${TimeFormat.formatTime(state.abB)}"
+                state.abA > 0L -> "${str("ab_point_a")}: ${TimeFormat.formatTime(state.abA)}"
+                state.abB > 0L -> "${str("ab_point_b")}: ${TimeFormat.formatTime(state.abB)}"
+                else -> str("state_off")
+            }
+            val abSpokenStatus = when {
+                state.abA > 0L && state.abB > 0L -> str(
+                    "ab_loop_active",
+                    TimeFormat.spokenDuration(state.abA, lang),
+                    TimeFormat.spokenDuration(state.abB, lang)
+                )
+                state.abA > 0L -> "${str("ab_point_a")}: ${TimeFormat.spokenDuration(state.abA, lang)}"
+                state.abB > 0L -> "${str("ab_point_b")}: ${TimeFormat.spokenDuration(state.abB, lang)}"
+                else -> str("state_off")
             }
             SheetOptionRow(
                 icon = AppIcons.Repeat,
                 title = str("ab_loop"),
                 value = abStatus,
+                spokenValue = abSpokenStatus,
                 active = abActive,
                 onClick = {
                     onDismiss()
@@ -232,7 +241,7 @@ fun PlayerMoreOptionsSheet(
                 )
                 SheetOptionRow(
                     icon = if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
-                    title = str("fullscreen"),
+                    title = if (fullscreen) str("exit_fullscreen") else str("fullscreen"),
                     active = fullscreen,
                     onClick = {
                         onDismiss()
@@ -270,12 +279,14 @@ private fun SheetOptionRow(
     icon: ImageVector,
     title: String,
     value: String? = null,
+    spokenValue: String? = null,
     active: Boolean = false,
     onClick: () -> Unit
 ) {
     val clickAction = hapticClick(onClick)
     val largeFont = LocalDensity.current.fontScale >= 1.45f
-    val accessibilityLabel = if (!value.isNullOrBlank()) "$title: $value" else title
+    val announcedValue = spokenValue ?: value
+    val accessibilityLabel = if (!announcedValue.isNullOrBlank()) "$title: $announcedValue" else title
     Row(
         modifier = Modifier
             .fillMaxWidth()

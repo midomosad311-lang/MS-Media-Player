@@ -38,6 +38,7 @@ class ShortcutsDialog(QDialog):
 
         # Shortcuts tree
         self.tree = QTreeWidget()
+        self.tree.setAccessibleName(self.tr("Keyboard Shortcuts"))
         self.tree.setHeaderLabels([self.tr("Action"), self.tr("Shortcut"), self.tr("Description")])
         self.tree.setAlternatingRowColors(True)
         self.tree.setRootIsDecorated(False)

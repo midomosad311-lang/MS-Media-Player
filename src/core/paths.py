@@ -40,6 +40,11 @@ def configure_bundled_vlc() -> bool:
     env_dir = os.environ.get("MSMP_VLC_DIR", "").strip()
     if env_dir:
         candidates.append(Path(env_dir))
+    if sys.platform == "win32":
+        candidates.extend([
+            Path(r"C:\Program Files\VideoLAN\VLC"),
+            Path(r"C:\Program Files (x86)\VideoLAN\VLC"),
+        ])
 
     vlc_dir = None
     for cand in candidates:

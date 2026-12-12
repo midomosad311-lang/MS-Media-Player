@@ -58,6 +58,10 @@ class MainWindow(QMainWindow):
             r'(https?://)?youtu\.be/',
         ]
 
+        # Subtitle settings panel (initialized inside _setup_ui)
+        self.subtitle_settings_panel = None
+        self._control_panel_visible_before_fullscreen = False
+
         self._setup_ui()
         self._setup_shortcuts()
         self._connect_signals()
@@ -71,9 +75,6 @@ class MainWindow(QMainWindow):
         # Window state
         self.fullscreen = False
         self.previous_geometry = None
-        
-        # Subtitle settings panel
-        self.subtitle_settings_panel = None
 
     def _setup_ui(self):
         """Setup user interface"""
@@ -137,7 +138,11 @@ class MainWindow(QMainWindow):
         # File menu
         file_menu = menubar.addMenu(self.tr("&File"))
         self._add_action(file_menu, self.tr("&Open File..."), "Ctrl+O", self.open_file_dialog, "open_file")
+        self._add_action(file_menu, self.tr("Open &Folder..."), "Ctrl+Shift+O", self.open_folder_dialog, "open_folder")
         self._add_action(file_menu, self.tr("Open &URL..."), "Ctrl+U", self.open_url_dialog, "open_url")
+        file_menu.addSeparator()
+        self._recent_menu = file_menu.addMenu(self.tr("Open &Recent"))
+        self._populate_recent_menu()
         file_menu.addSeparator()
         self._add_action(file_menu, self.tr("Open &YouTube Stream..."), "Ctrl+Y", self._show_youtube_dialog, "open_youtube")
         file_menu.addSeparator()
@@ -282,6 +287,9 @@ class MainWindow(QMainWindow):
         if self.playlist_manager:
             self.playlist_manager.playlist_changed.connect(self._on_playlist_changed)
             self.playlist_manager.current_index_changed.connect(self._on_current_index_changed)
+
+        if self.settings:
+            self.settings.settings_changed.connect(self._on_settings_changed)
 
         if getattr(self, "youtube_handler", None):
             self.youtube_handler.stream_ready.connect(self._on_youtube_stream_ready)
@@ -576,9 +584,68 @@ class MainWindow(QMainWindow):
             import traceback
             traceback.print_exc()
 
+    def open_folder_dialog(self):
+        """Open a folder and play all compatible media files inside it."""
+        last_dir = self.settings.get_last_open_dir()
+        if not last_dir or not os.path.exists(last_dir):
+            last_dir = os.path.expanduser("~")
+        self.activateWindow()
+        self.raise_()
+        folder = QFileDialog.getExistingDirectory(
+            self, self.tr("Open Folder"), last_dir
+        )
+        if folder:
+            files = self._collect_media_in_folder(folder)
+            if files:
+                self.settings.set_last_open_dir(folder)
+                self.open_media_files(files)
+            else:
+                self.accessibility.announce(self.tr("No media files found in folder"))
+
+    def _populate_recent_menu(self):
+        """Populate the File -> Open Recent submenu from saved recent files."""
+        menu = getattr(self, "_recent_menu", None)
+        if menu is None:
+            return
+        menu.clear()
+        recent = self.settings.get_recent_files() if self.settings else []
+        if not recent:
+            empty_action = QAction(self.tr("No recent files"), self)
+            empty_action.setEnabled(False)
+            menu.addAction(empty_action)
+            return
+        for path in recent:
+            label = Path(path).name if "://" not in str(path) else str(path)
+            action = QAction(label, self)
+            action.setToolTip(str(path))
+            action.triggered.connect(lambda checked=False, p=path: self._open_recent_entry(p))
+            menu.addAction(action)
+        menu.addSeparator()
+        clear_action = QAction(self.tr("Clear Recent"), self)
+        clear_action.triggered.connect(self.settings.clear_recent_files)
+        menu.addAction(clear_action)
+
+    def _open_recent_entry(self, path: str):
+        """Open a file or URL selected from the Open Recent menu."""
+        if "://" in str(path):
+            self.load_file(path)
+        elif os.path.exists(path):
+            self.open_media_file(path)
+        else:
+            self.accessibility.announce(self.tr("File not found"))
+
+    def _on_settings_changed(self, key: str, value):
+        """Keep dynamic UI menus synchronized with settings."""
+        if key == "last_files":
+            self._populate_recent_menu()
+
     def open_url_dialog(self):
-        """Open URL dialog"""
+        """Open URL dialog populated with recent network URLs."""
         dialog = UrlDialog(self)
+        recent = self.settings.get_recent_files() if self.settings else []
+        for entry in recent:
+            if "://" in str(entry):
+                dialog.recent_combo.addItem(str(entry))
         if dialog.exec():
             url = dialog.get_url()
             if url:
@@ -614,15 +681,14 @@ class MainWindow(QMainWindow):
         if self.fullscreen:
             self.showNormal()
             if self.previous_geometry:
-                # previous_geometry is a saved-geometry QByteArray, so it must
-                # be restored with restoreGeometry() (setGeometry expects a
-                # QRect and raises a TypeError).
                 self.restoreGeometry(self.previous_geometry)
             self.menuBar().setVisible(True)
-            self.control_panel.setVisible(True)
+            has_media = bool(self.media_engine and (self.media_engine.current_file or self.media_engine.current_url))
+            self.control_panel.setVisible(self._control_panel_visible_before_fullscreen or has_media)
             self.fullscreen = False
         else:
             self.previous_geometry = self.saveGeometry()
+            self._control_panel_visible_before_fullscreen = self.control_panel.isVisible()
             self.showFullScreen()
             self.menuBar().setVisible(False)
             self.control_panel.setVisible(False)
@@ -677,6 +743,8 @@ class MainWindow(QMainWindow):
 
     def _on_position_changed(self, current: float, total: float):
         self.control_panel.update_position(current, total)
+        if self.subtitle_settings_panel is not None and self.subtitle_settings_panel.isVisible():
+            self.subtitle_settings_panel.set_current_position(current)
 
     def _on_duration_changed(self, duration: float):
         self.control_panel.set_duration(duration)
@@ -738,19 +806,43 @@ class MainWindow(QMainWindow):
                 self.media_engine.load_external_subtitle(str(sub_path))
                 break
 
+    @staticmethod
+    def _format_time(seconds: float) -> str:
+        """Format seconds as M:SS or H:MM:SS for announcements and bookmarks."""
+        try:
+            total = int(max(0.0, float(seconds)))
+        except (TypeError, ValueError):
+            total = 0
+        hours, rem = divmod(total, 3600)
+        minutes, secs = divmod(rem, 60)
+        if hours > 0:
+            return f"{hours}:{minutes:02d}:{secs:02d}"
+        return f"{minutes}:{secs:02d}"
+
     def _show_audio_tracks(self):
         """Show audio track selection"""
         tracks = self.media_engine.get_audio_tracks()
-        if tracks:
-            current = self.media_engine.get_current_audio_track()
-            names = [t["name"] for t in tracks]
-            index, ok = QInputDialog.getItem(self, self.tr("Audio Track"), self.tr("Select audio track:"), names, current, False)
-            if ok:
-                self.media_engine.set_audio_track(tracks[names.index(index)]["id"])
+        if not tracks:
+            self.accessibility.announce(self.tr("No audio tracks available"))
+            return
+        current_id = self.media_engine.get_current_audio_track()
+        names = [
+            (t["name"].decode("utf-8", errors="replace") if isinstance(t["name"], bytes) else str(t["name"]))
+            for t in tracks
+        ]
+        current_idx = next((i for i, t in enumerate(tracks) if t["id"] == current_id), 0)
+        selected, ok = QInputDialog.getItem(
+            self, self.tr("Audio Track"), self.tr("Select audio track:"), names, current_idx, False
+        )
+        if ok and selected in names:
+            self.media_engine.set_audio_track(tracks[names.index(selected)]["id"])
 
     def _adjust_audio_delay(self):
-        """Adjust audio delay"""
-        delay, ok = QInputDialog.getInt(self, self.tr("Audio Delay"), self.tr("Delay in milliseconds:"), 0, -10000, 10000)
+        """Adjust audio delay in milliseconds"""
+        current_ms = self.media_engine.get_audio_sync()
+        delay, ok = QInputDialog.getInt(
+            self, self.tr("Audio Delay"), self.tr("Delay in milliseconds:"), current_ms, -10000, 10000
+        )
         if ok:
             self.media_engine.set_audio_sync(delay)
 
@@ -761,18 +853,18 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def _set_aspect_ratio(self):
-        """Set aspect ratio"""
-        ratios = ["Default", "16:9", "4:3", "1:1", "2.35:1", "2.39:1"]
+        """Set aspect ratio (including resetting back to Default)"""
+        ratios = [self.tr("Default"), "16:9", "4:3", "1:1", "2.35:1", "2.39:1"]
         ratio, ok = QInputDialog.getItem(self, self.tr("Aspect Ratio"), self.tr("Select aspect ratio:"), ratios, 0, False)
-        if ok and ratio != "Default":
-            self.media_engine.set_aspect_ratio(ratio)
+        if ok:
+            self.media_engine.set_aspect_ratio(None if ratio == ratios[0] else ratio)
 
     def _set_crop(self):
-        """Set video crop"""
-        crops = ["Default", "16:9", "4:3", "1:1", "2.35:1"]
+        """Set video crop (including resetting back to Default)"""
+        crops = [self.tr("Default"), "16:9", "4:3", "1:1", "2.35:1"]
         crop, ok = QInputDialog.getItem(self, self.tr("Crop"), self.tr("Select crop:"), crops, 0, False)
-        if ok and crop != "Default":
-            self.media_engine.set_crop(crop)
+        if ok:
+            self.media_engine.set_crop(None if crop == crops[0] else crop)
 
     def _set_zoom(self):
         """Set video zoom"""
@@ -783,19 +875,30 @@ class MainWindow(QMainWindow):
     def _show_subtitle_tracks(self):
         """Show subtitle track selection"""
         tracks = self.media_engine.get_subtitle_tracks()
-        if tracks:
-            current = self.media_engine.get_current_subtitle_track()
-            names = [t["name"] for t in tracks]
-            names.insert(0, self.tr("Disabled"))
-            index, ok = QInputDialog.getItem(self, self.tr("Subtitle Track"), self.tr("Select subtitle track:"), names, current + 1, False)
-            if ok and index > 0:
-                self.media_engine.set_subtitle_track(tracks[names.index(index) - 1]["id"])
-            elif ok:
+        if not tracks:
+            self.accessibility.announce(self.tr("No subtitle tracks available"))
+            return
+        current_id = self.media_engine.get_current_subtitle_track()
+        names = [self.tr("Disabled")]
+        for t in tracks:
+            raw = t["name"]
+            names.append(raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw))
+        current_idx = next((i + 1 for i, t in enumerate(tracks) if t["id"] == current_id), 0)
+        selected, ok = QInputDialog.getItem(
+            self, self.tr("Subtitle Track"), self.tr("Select subtitle track:"), names, current_idx, False
+        )
+        if ok:
+            if selected == names[0]:
                 self.media_engine.set_subtitle_track(-1)
+            elif selected in names:
+                self.media_engine.set_subtitle_track(tracks[names.index(selected) - 1]["id"])
 
     def _adjust_subtitle_delay(self):
-        """Adjust subtitle delay"""
-        delay, ok = QInputDialog.getInt(self, self.tr("Subtitle Delay"), self.tr("Delay in milliseconds:"), 0, -10000, 10000)
+        """Adjust subtitle delay in milliseconds"""
+        current_ms = self.media_engine.get_subtitle_delay()
+        delay, ok = QInputDialog.getInt(
+            self, self.tr("Subtitle Delay"), self.tr("Delay in milliseconds:"), current_ms, -10000, 10000
+        )
         if ok:
             self.media_engine.set_subtitle_delay(delay)
 
@@ -807,11 +910,23 @@ class MainWindow(QMainWindow):
         )
         if file_path:
             self.media_engine.load_external_subtitle(file_path)
+            if self.subtitle_manager:
+                self.subtitle_manager.load_subtitle(file_path)
 
     def _toggle_ab_loop(self):
-        """Toggle A-B loop"""
-        # Implementation would go here
-        self.accessibility.announce(self.tr("A-B Loop toggled"))
+        """Cycle A-B loop: Set A -> Set B -> Clear loop."""
+        if not self.media_engine or self.media_engine.get_duration() <= 0:
+            self.accessibility.announce(self.tr("No media loaded"))
+            return
+        stage, a_pos, b_pos = self.media_engine.toggle_ab_loop()
+        if stage == "set_a":
+            self.accessibility.announce(self.tr("A-B Loop point A set at {0}").format(self._format_time(a_pos)))
+        elif stage == "set_b":
+            self.accessibility.announce(
+                self.tr("A-B Loop active: {0} to {1}").format(self._format_time(a_pos), self._format_time(b_pos))
+            )
+        else:
+            self.accessibility.announce(self.tr("A-B Loop cleared"))
 
     def _take_snapshot(self):
         """Take video snapshot"""
@@ -919,32 +1034,36 @@ class MainWindow(QMainWindow):
             self.subtitle_manager.load_subtitle(subtitle_path)
 
     def _on_export_subtitles(self, format_type: str, start_time: float, end_time: float):
-        """Handle subtitle export request"""
+        """Handle subtitle export request (TXT, DOCX, PDF, SRT with optional range)."""
         if not self.subtitle_manager or not self.subtitle_manager.current_subtitle:
+            self.accessibility.announce(self.tr("No subtitle loaded"))
             return
-            
+
         from PySide6.QtWidgets import QFileDialog
-        
+
         format_ext = {'txt': '.txt', 'docx': '.docx', 'pdf': '.pdf', 'srt': '.srt'}
         ext = format_ext.get(format_type, '.txt')
-        
+
         file_path, _ = QFileDialog.getSaveFileName(
             self, self.tr("Export Subtitles"), "",
             self.tr("Subtitle Files (*{0});;All Files (*.*)").format(ext)
         )
-        
+
         if file_path:
+            if not file_path.lower().endswith(ext):
+                file_path += ext
+            range_start = max(0.0, float(start_time or 0.0))
+            range_end = None if (end_time is None or float(end_time) <= 0.0) else float(end_time)
             success = False
             if format_type == 'txt':
-                success = self.subtitle_manager.export_to_txt(file_path)
+                success = self.subtitle_manager.export_to_txt(file_path, range_start, range_end)
             elif format_type == 'docx':
-                success = self.subtitle_manager.export_to_docx(file_path)
+                success = self.subtitle_manager.export_to_docx(file_path, range_start, range_end)
             elif format_type == 'pdf':
-                success = self.subtitle_manager.export_to_pdf(file_path)
+                success = self.subtitle_manager.export_to_pdf(file_path, range_start, range_end)
             elif format_type == 'srt':
-                # Export as SRT - would need implementation
-                pass
-                
+                success = self.subtitle_manager.export_to_srt(file_path, range_start, range_end)
+
             if success:
                 self.accessibility.announce(self.tr("Subtitles exported successfully"))
             else:
@@ -961,16 +1080,21 @@ class MainWindow(QMainWindow):
         if self.subtitle_manager:
             self.subtitle_manager.set_enabled(settings.get('enabled', True))
             self.subtitle_manager.set_offset(settings.get('offset', 0.0))
-            self.subtitle_manager.set_sync_mode(settings.get('sync_mode', SyncMode.REAL_TIME))
-            
+            raw_mode = settings.get('sync_mode', SyncMode.REAL_TIME)
+            sync_mode = raw_mode if isinstance(raw_mode, SyncMode) else SyncMode(str(raw_mode))
+            self.subtitle_manager.set_sync_mode(sync_mode)
+
             if settings.get('subtitle_path'):
                 self.subtitle_manager.load_subtitle(settings['subtitle_path'])
+                if self.media_engine:
+                    self.media_engine.load_external_subtitle(settings['subtitle_path'])
 
     def _show_subtitle_export(self):
         """Show subtitle export dialog"""
         if not self.subtitle_manager or not self.subtitle_manager.current_subtitle:
+            self.accessibility.announce(self.tr("No subtitle loaded"))
             return
-            
+
         dialog = SubtitleExportDialog(self.subtitle_manager, self)
         dialog.export_requested.connect(self._on_export_subtitles)
         dialog.exec()
@@ -1038,7 +1162,7 @@ class MainWindow(QMainWindow):
             (self.tr("Chinese"), "zh"),
         ]
         self.youtube_subtitle_lang.addItems([label for label, _ in self._youtube_subtitle_langs])
-        self.youtube_subtitle_lang.setEnabled(False)
+        self.youtube_subtitle_lang.setEnabled(self.youtube_subtitle_check.isChecked())
         self.youtube_subtitle_check.toggled.connect(self.youtube_subtitle_lang.setEnabled)
         subtitle_layout.addWidget(QLabel(self.tr("Subtitle Language:")))
         subtitle_layout.addWidget(self.youtube_subtitle_lang)
@@ -1187,15 +1311,6 @@ class MainWindow(QMainWindow):
         if title:
             self.setWindowTitle(f"{title} - {uploader} - {APP_NAME}")
             self.statusBar().showMessage(self.tr("Playing: ") + title)
-
-    def _show_subtitle_export(self):
-        """Show subtitle export dialog"""
-        if not self.subtitle_manager or not self.subtitle_manager.current_subtitle:
-            return
-            
-        dialog = SubtitleExportDialog(self.subtitle_manager, self)
-        dialog.export_requested.connect(self._on_export_subtitles)
-        dialog.exec()
 
     def _toggle_subtitles(self):
         """Toggle subtitle visibility"""

@@ -47,7 +47,7 @@ LANGS = {
 
 SKIP_FILES = {"about_content.py"}
 
-_tr = re.compile(r'tr\(\s*("(?:[^"\\]|\\.)*")', re.S)
+_tr = re.compile(r'\btr\(\s*("(?:[^"\\]|\\.)*")', re.S)
 _class = re.compile(r'^\s*class\s+(\w+)')
 
 LRELEASE = Path(sys.executable).parent / "Scripts" / "pyside6-lrelease.exe"

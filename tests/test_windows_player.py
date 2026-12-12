@@ -2,7 +2,7 @@
 Automated verification suite for MS Media Player (Windows / PySide6 + libVLC).
 
 Covers:
-1. App metadata & version (1.0.1)
+1. App metadata & version (1.0.2)
 2. Audio playback engine & speed control (0.5x..2.0x + time-stretch pitch preservation)
 3. Core managers (PlaylistManager, BookmarkManager)
 4. NVDA / Qt Accessibility & keyboard navigation (QAccessible interfaces, names,
@@ -116,7 +116,7 @@ class TestWindowsMediaPlayer(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_app_metadata_version(self):
         self.assertEqual(APP_NAME, "MS Media Player")
-        self.assertEqual(APP_VERSION, "1.0.1")
+        self.assertEqual(APP_VERSION, "1.0.2")
 
     def test_time_stretch_flags_enabled_in_media_engine(self):
         """Ensure VLC time-stretch (pitch-preserving speed) is configured globally and per-media."""
@@ -279,6 +279,127 @@ class TestWindowsMediaPlayer(unittest.TestCase):
             self.assertIn("Speed 1.5x", received)
         finally:
             self.accessibility.announce_requested.disconnect(received.append)
+
+    def test_visual_focus_indicators_across_themes(self):
+        """Ensure Light, Dark, and High Contrast QSS themes expose clear focus rings."""
+        from ui.themes.theme_manager import ThemeManager
+
+        tm = ThemeManager(self.settings)
+        required_selectors = (
+            "QPushButton:focus",
+            "QPushButton:checked",
+            "QComboBox:focus",
+            "QSlider:focus",
+            "QCheckBox:focus",
+            "QTabBar::tab:focus",
+            "QLineEdit:focus",
+            "QListWidget:focus",
+        )
+        for theme_name, hc in (("light", False), ("dark", False), ("dark", True), ("light", True)):
+            tm.apply_theme(theme_name, high_contrast=hc, app=self.qt_app)
+            qss = self.qt_app.styleSheet()
+            for selector in required_selectors:
+                self.assertIn(selector, qss, f"Missing focus selector {selector} in {theme_name} hc={hc}")
+
+    # ------------------------------------------------------------------
+    # 4. Regression tests for comprehensive QA bug fixes
+    # ------------------------------------------------------------------
+    def test_high_contrast_and_reset_defaults(self):
+        """High contrast toggle must update QApplication QSS; reset_to_defaults must restore factory defaults."""
+        self.settings.set_theme("light")
+        self.settings.set_volume(42)
+        self.settings.set_high_contrast(True)
+        QTest.qWait(100)
+        qss_hc = self.qt_app.styleSheet()
+        self.assertIn("#FF0000", qss_hc, "High Contrast Light focus ring should apply immediately")
+        self.assertNotIn("background-color: #2d2d2d", self.window.control_panel.styleSheet())
+
+        self.settings.reset_to_defaults()
+        QTest.qWait(100)
+        self.assertEqual(self.settings.get_theme(), "dark")
+        self.assertFalse(self.settings.get_high_contrast())
+        self.assertEqual(self.settings.get_volume(), 100)
+        self.assertEqual(self.settings.get_language(), "ar")
+        # Restore English for subsequent tests
+        self.translation.apply_language("en")
+        QTest.qWait(100)
+
+    def test_subtitles_parse_sync_and_all_four_exports(self):
+        """Parse SRT/VTT/ASS, confirm SubtitleOptionsDialog without crash, and export TXT/SRT/DOCX/PDF."""
+        from media.subtitle_manager import SubtitleManager, SyncMode
+
+        sm = self.window.subtitle_manager
+        srt_file = self.tmp_dir / "sample.srt"
+        srt_file.write_text(
+            "1\n00:00:00,500 --> 00:00:02,500\nHello world\n\n"
+            "2\n00:00:03,000 --> 00:00:05,000\nمرحباً بالعالم\n",
+            encoding="utf-8",
+        )
+        self.assertTrue(sm.load_subtitle(str(srt_file)))
+        self.assertEqual(sm.get_entries_count(), 2)
+        self.assertEqual(sm.get_current_text(1.0), "Hello world")
+        self.assertEqual(sm.get_current_text(4.0), "مرحباً بالعالم")
+
+        # Confirm MainWindow._on_subtitle_options_confirmed accepts string sync_mode
+        self.window._on_subtitle_options_confirmed({
+            "enabled": True,
+            "offset": 0.5,
+            "sync_mode": SyncMode.PARAGRAPH_BY_PARAGRAPH.value,
+            "subtitle_path": str(srt_file),
+        })
+        self.assertEqual(sm.sync_mode, SyncMode.PARAGRAPH_BY_PARAGRAPH)
+        self.assertIsNotNone(self.window.subtitle_settings_panel)
+
+        # Verify all 4 export formats succeed even without optional python-docx/fpdf packages
+        for ext, fn in (
+            ("txt", sm.export_to_txt),
+            ("srt", sm.export_to_srt),
+            ("docx", sm.export_to_docx),
+            ("pdf", sm.export_to_pdf),
+        ):
+            out = self.tmp_dir / f"exported.{ext}"
+            self.assertTrue(fn(str(out)), f"Export to {ext} failed")
+            self.assertTrue(out.exists() and out.stat().st_size > 20, f"Empty {ext} export")
+
+    def test_equalizer_ab_loop_bookmarks_and_recent_menu(self):
+        """Verify libVLC equalizer presets/preamp, A-B loop, Bookmark _format_time, and Open Recent."""
+        engine = self.player.media_engine
+        self.assertTrue(engine.load_file(str(self.wav_path)))
+        engine.play()
+        QTest.qWait(600)
+
+        # Equalizer presets & preamp
+        presets = engine.get_equalizer_presets()
+        self.assertGreaterEqual(len(presets), 10)
+        engine.enable_equalizer(True)
+        self.assertTrue(engine.set_equalizer_preset("Rock"))
+        engine.set_equalizer_preamp(3.0)
+        self.assertAlmostEqual(engine.get_equalizer_preamp(), 3.0, places=1)
+        engine.enable_equalizer(False)
+
+        # A-B loop cycle
+        stage_a, a, _ = engine.toggle_ab_loop()
+        self.assertEqual(stage_a, "set_a")
+        self.assertIsNotNone(a)
+        stage_b, a2, b2 = engine.toggle_ab_loop()
+        self.assertEqual(stage_b, "set_b")
+        self.assertGreater(b2, a2)
+        stage_c, a3, b3 = engine.toggle_ab_loop()
+        self.assertEqual(stage_c, "cleared")
+        self.assertIsNone(a3)
+
+        # MainWindow._format_time + _on_bookmark_selected (formerly AttributeError)
+        self.assertEqual(self.window._format_time(65), "1:05")
+        self.assertEqual(self.window._format_time(3661), "1:01:01")
+        self.window._on_bookmark_selected(1.5)
+
+        # Open Recent menu populated with loaded wav
+        self.window._populate_recent_menu()
+        recent_labels = [a.text() for a in self.window._recent_menu.actions()]
+        self.assertIn("tone_440hz.wav", recent_labels)
+
+        engine.stop()
+        QTest.qWait(150)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import android.speech.tts.TextToSpeech
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
+import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -28,6 +29,9 @@ import com.msmedia.player.MsMediaApp
 import com.msmedia.player.data.AppSettings
 import com.msmedia.player.data.BackupManager
 import com.msmedia.player.data.EqualizerSettings
+import com.msmedia.player.data.HistoryItemTypes
+import com.msmedia.player.data.HistoryOperation
+import com.msmedia.player.data.IncompleteMediaItem
 import com.msmedia.player.data.MediaLibraryRepository
 import com.msmedia.player.data.MediaLibraryState
 import com.msmedia.player.data.MediaRef
@@ -227,6 +231,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var historyRef: MediaRef? = null
     private var historyLastFlushAt: Long = 0L
     private var historySuppressedUri: String? = null
+    private var lastObservedMediaUri: String = ""
 
     private var controller: MediaController? = null
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -258,7 +263,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.value = _state.value.copy(isPlaying = isPlaying)
             refreshPosition()
-            if (!isPlaying) {
+            if (isPlaying) {
+                val st = _state.value
+                val ref = st.current
+                if (ref != null && st.playbackState != Player.STATE_ENDED) {
+                    lastObservedMediaUri = ref.uri
+                    settingsRepository.markMediaIncomplete(
+                        ref = ref,
+                        isVideo = st.showVideoControls || guessIsVideo(ref),
+                        durationMs = st.durationMs.takeIf { it > 0L } ?: ref.durationMs,
+                        positionMs = st.positionMs
+                    )
+                }
+            } else {
                 flushHistory()
                 stopTts()
             }
@@ -268,12 +285,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             refreshPosition()
             if (playbackState == Player.STATE_ENDED) {
                 flushHistory()
+                val st = _state.value
+                val hasAbLoop = st.abB > st.abA && st.abB > 0L
+                val completedUri = st.current?.uri.orEmpty().ifBlank { lastObservedMediaUri }
+                if (!hasAbLoop && completedUri.isNotBlank()) {
+                    settingsRepository.markMediaCompleted(completedUri)
+                }
                 sendCommand(PlaybackCommands.SAVE_PROGRESS)
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val previousUri = lastObservedMediaUri
             flushHistory()
+            if (previousUri.isNotBlank() &&
+                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+            ) {
+                settingsRepository.markMediaCompleted(previousUri)
+            }
             artworkJob?.cancel()
             lastArtworkHash = 0
             _artwork.value = null
@@ -286,6 +316,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 album = ""
             )
             refreshQueue()
+            lastObservedMediaUri = _state.value.current?.uri.orEmpty()
             refreshMetadata(runCatching { controller?.mediaMetadata }.getOrNull())
             onMediaChanged(mediaItem)
         }
@@ -599,6 +630,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             listenedDeltaMs = delta,
             positionMs = position
         )
+        if (!same || current.playbackState != Player.STATE_ENDED) {
+            settingsRepository.markMediaIncomplete(
+                ref = ref,
+                isVideo = isVideo,
+                durationMs = duration,
+                positionMs = position
+            )
+        }
         if (duration > 0L && position >= duration - ResumePolicy.RESUME_END_GUARD_MS) {
             settingsRepository.saveResumePosition(ref.uri, 0L)
         } else if (position >= 1_000L) {
@@ -823,15 +862,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun openFolder(treeUri: Uri, play: Boolean = true) {
         hasUserOpened = true
         viewModelScope.launch {
-            val refs = withContext(Dispatchers.IO) {
+            val (folderName, refs) = withContext(Dispatchers.IO) {
                 MediaFiles.takePersistableTreePermission(app, treeUri)
-                MediaFiles.folderMediaFiles(app, treeUri).mapNotNull { uriToRef(it) }
+                val name = runCatching { DocumentFile.fromTreeUri(app, treeUri)?.name }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: treeUri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')
+                    ?: treeUri.toString()
+                name to MediaFiles.folderMediaFiles(app, treeUri).mapNotNull { uriToRef(it) }
             }
             if (refs.isEmpty()) {
                 emit("open_failed", isError = true)
                 return@launch
             }
             settingsRepository.update { it.copy(lastFolderUri = treeUri.toString()) }
+            settingsRepository.recordHistoryOperation(
+                uri = treeUri.toString(),
+                title = folderName,
+                itemType = HistoryItemTypes.FOLDER
+            )
             openMediaRefs(refs, 0, play)
         }
     }
@@ -946,8 +994,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         historySuppressedUri = null
         if (play) {
             refs.getOrNull(index)?.let { ref ->
+                val video = guessIsVideo(ref)
                 settingsRepository.addRecentFile(ref)
-                settingsRepository.touchHistory(ref, guessIsVideo(ref), ref.durationMs)
+                settingsRepository.touchHistory(ref, video, ref.durationMs)
+                settingsRepository.recordHistoryOperation(
+                    uri = ref.uri,
+                    title = ref.displayTitle,
+                    itemType = HistoryItemTypes.infer(ref, video),
+                    mimeType = ref.mimeType,
+                    isVideo = video,
+                    isNetwork = ref.isNetwork,
+                    isYouTube = ref.isYouTube,
+                    sourceUrl = ref.sourceUrl,
+                    durationMs = ref.durationMs
+                )
+                settingsRepository.markMediaIncomplete(
+                    ref = ref,
+                    isVideo = video,
+                    durationMs = ref.durationMs,
+                    positionMs = positionMs.coerceAtLeast(0L)
+                )
+                lastObservedMediaUri = ref.uri
             }
         }
         withController { controller ->
@@ -994,8 +1061,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         refreshAll()
         historySuppressedUri = null
         _state.value.queue.getOrNull(index)?.let { ref ->
+            val video = guessIsVideo(ref)
             settingsRepository.addRecentFile(ref)
-            settingsRepository.touchHistory(ref, guessIsVideo(ref), ref.durationMs)
+            settingsRepository.touchHistory(ref, video, ref.durationMs)
+            settingsRepository.recordHistoryOperation(
+                uri = ref.uri,
+                title = ref.displayTitle,
+                itemType = HistoryItemTypes.infer(ref, video),
+                mimeType = ref.mimeType,
+                isVideo = video,
+                isNetwork = ref.isNetwork,
+                isYouTube = ref.isYouTube,
+                sourceUrl = ref.sourceUrl,
+                durationMs = ref.durationMs
+            )
+            settingsRepository.markMediaIncomplete(
+                ref = ref,
+                isVideo = video,
+                durationMs = ref.durationMs,
+                positionMs = positionMs.coerceAtLeast(0L)
+            )
+            lastObservedMediaUri = ref.uri
         }
     }
 
@@ -1106,7 +1192,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     // YouTube
     // ------------------------------------------------------------------
 
-    fun playYouTube(url: String, audioOnly: Boolean = false, play: Boolean = true) {
+    fun playYouTube(
+        url: String,
+        audioOnly: Boolean = false,
+        play: Boolean = true,
+        startPositionMs: Long = 0L
+    ) {
         if (!YouTubeResolver.isYouTubeUrl(url)) {
             _state.value = _state.value.copy(
                 youtubeResolving = false,
@@ -1148,6 +1239,24 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     isVideo = !useAudioOnly,
                     durationMs = stream.durationMs
                 )
+                settingsRepository.recordHistoryOperation(
+                    uri = ref.uri,
+                    title = ref.displayTitle,
+                    itemType = HistoryItemTypes.YOUTUBE,
+                    mimeType = ref.mimeType,
+                    isVideo = !useAudioOnly,
+                    isNetwork = true,
+                    isYouTube = true,
+                    sourceUrl = stream.sourceUrl,
+                    durationMs = stream.durationMs
+                )
+                settingsRepository.markMediaIncomplete(
+                    ref = ref,
+                    isVideo = !useAudioOnly,
+                    durationMs = stream.durationMs,
+                    positionMs = startPositionMs.coerceAtLeast(0L)
+                )
+                lastObservedMediaUri = ref.uri
                 val headersBundle = Bundle().apply {
                     stream.headers.forEach { (key, value) -> putString(key, value) }
                 }
@@ -1159,6 +1268,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     PlaybackCommands.EXTRA_TITLE to stream.title,
                     PlaybackCommands.EXTRA_SOURCE_URL to stream.sourceUrl,
                     PlaybackCommands.EXTRA_DURATION_MS to stream.durationMs,
+                    PlaybackCommands.EXTRA_POSITION_MS to startPositionMs.coerceAtLeast(0L),
                     PlaybackCommands.EXTRA_AUDIO_ONLY to useAudioOnly,
                     PlaybackCommands.EXTRA_AUTOPLAY to play,
                     PlaybackCommands.EXTRA_HEADERS to headersBundle
@@ -2057,6 +2167,65 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         emit("history_removed")
     }
 
+    fun removeHistoryOperation(operationId: String) {
+        settingsRepository.removeHistoryOperation(operationId)
+        emit("history_removed")
+    }
+
+    fun openHistoryOperation(op: HistoryOperation) {
+        when (op.itemType) {
+            HistoryItemTypes.FOLDER -> {
+                runCatching { Uri.parse(op.uri) }.getOrNull()?.let { openFolder(it, play = true) }
+            }
+            HistoryItemTypes.YOUTUBE -> {
+                val targetUrl = op.sourceUrl.ifBlank { op.uri.removePrefix("yt:") }
+                playYouTube(targetUrl, audioOnly = !op.isVideo, play = true)
+            }
+            HistoryItemTypes.URL -> {
+                openUrl(op.uri, op.title, play = true, addToQueue = false)
+            }
+            else -> {
+                playMediaRef(op.toMediaRef(), play = true)
+            }
+        }
+    }
+
+    fun resumeIncompleteItem(item: IncompleteMediaItem) {
+        val resumePos = item.lastPositionMs.coerceAtLeast(0L)
+        if (item.isYouTube) {
+            val targetUrl = item.sourceUrl.ifBlank { item.uri.removePrefix("yt:") }
+            playYouTube(
+                url = targetUrl,
+                audioOnly = !item.isVideo,
+                play = true,
+                startPositionMs = resumePos
+            )
+            return
+        }
+        val ref = item.toMediaRef()
+        doOpenMediaRefs(listOf(ref), index = 0, play = true, positionMs = resumePos)
+    }
+
+    fun playIncompleteFromStart(item: IncompleteMediaItem) {
+        if (item.isYouTube) {
+            val targetUrl = item.sourceUrl.ifBlank { item.uri.removePrefix("yt:") }
+            playYouTube(url = targetUrl, audioOnly = !item.isVideo, play = true, startPositionMs = 0L)
+            return
+        }
+        val ref = item.toMediaRef()
+        doOpenMediaRefs(listOf(ref), index = 0, play = true, positionMs = 0L)
+    }
+
+    fun removeIncompleteItem(uri: String) {
+        settingsRepository.removeIncompleteItem(uri)
+        emit("incomplete_removed")
+    }
+
+    fun clearIncompleteItems() {
+        settingsRepository.clearIncompleteItems()
+        emit("incomplete_cleared")
+    }
+
     fun clearHistory() {
         historyPendingMs = 0L
         historyPendingPositionMs = 0L
@@ -2102,29 +2271,52 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun exportHistoryCsv(uri: Uri) {
         val settings = settingsRepository.value
-        if (settings.history.isEmpty()) {
+        val operations = settings.historyOperations
+        if (operations.isEmpty() && settings.history.isEmpty()) {
             emit("history_empty_csv", isError = true)
             return
         }
         viewModelScope.launch {
             val strings = I18n.load(app, settings.language)
-            val headers = listOf(
-                "csv_title", "csv_uri", "csv_type", "csv_duration",
-                "csv_listened", "csv_progress", "csv_plays",
-                "csv_first_played", "csv_last_played", "csv_position"
-            ).map { strings.t(it) }
             val ok = withContext(Dispatchers.IO) {
-                BackupManager.exportHistoryCsv(
-                    context = app,
-                    uri = uri,
-                    history = settings.history,
-                    headers = headers,
-                    videoLabel = strings.t("video"),
-                    audioLabel = strings.t("search_type_audio"),
-                    dateLocale = Locale.forLanguageTag(
-                        I18n.resolveLanguage(settings.language)
+                if (operations.isNotEmpty()) {
+                    val headers = listOf(
+                        "csv_title", "csv_uri", "csv_type", "history_date_label", "history_time_label"
+                    ).map { strings.t(it) }
+                    val typeLabels = mapOf(
+                        HistoryItemTypes.AUDIO to strings.t("history_type_audio"),
+                        HistoryItemTypes.VIDEO to strings.t("history_type_video"),
+                        HistoryItemTypes.FOLDER to strings.t("history_type_folder"),
+                        HistoryItemTypes.URL to strings.t("history_type_url"),
+                        HistoryItemTypes.YOUTUBE to strings.t("history_type_youtube")
                     )
-                )
+                    BackupManager.exportHistoryOperationsCsv(
+                        context = app,
+                        uri = uri,
+                        operations = operations,
+                        headers = headers,
+                        typeLabels = typeLabels,
+                        amLabel = strings.t("time_am"),
+                        pmLabel = strings.t("time_pm")
+                    )
+                } else {
+                    val headers = listOf(
+                        "csv_title", "csv_uri", "csv_type", "csv_duration",
+                        "csv_listened", "csv_progress", "csv_plays",
+                        "csv_first_played", "csv_last_played", "csv_position"
+                    ).map { strings.t(it) }
+                    BackupManager.exportHistoryCsv(
+                        context = app,
+                        uri = uri,
+                        history = settings.history,
+                        headers = headers,
+                        videoLabel = strings.t("video"),
+                        audioLabel = strings.t("search_type_audio"),
+                        dateLocale = Locale.forLanguageTag(
+                            I18n.resolveLanguage(settings.language)
+                        )
+                    )
+                }
             }
             emit(
                 if (ok) "history_csv_exported" else "history_csv_failed",
@@ -2167,6 +2359,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         current.namedPlaylists
                     },
                     history = if (selection.history) incoming.history else current.history,
+                    historyOperations = if (selection.history) {
+                        incoming.historyOperations
+                    } else {
+                        current.historyOperations
+                    },
                     bookmarks = if (selection.bookmarks) {
                         incoming.bookmarks
                     } else {
@@ -2181,6 +2378,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         incoming.resumePositions
                     } else {
                         current.resumePositions
+                    },
+                    incompleteItems = if (selection.resumePositions) {
+                        incoming.incompleteItems
+                    } else {
+                        current.incompleteItems
                     }
                 )
             }
@@ -2235,14 +2437,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun saveNow() {
         flushHistory()
         val current = _state.value
-        val uri = current.current?.uri
-        if (!uri.isNullOrBlank() && current.positionMs >= 1_000L) {
-            if (current.durationMs > 0L &&
-                current.positionMs >= current.durationMs - ResumePolicy.RESUME_END_GUARD_MS
-            ) {
-                settingsRepository.saveResumePosition(uri, 0L)
-            } else {
-                settingsRepository.saveResumePosition(uri, current.positionMs)
+        val activeRef = current.current
+        val uri = activeRef?.uri
+        if (activeRef != null && !uri.isNullOrBlank() && current.playbackState != Player.STATE_ENDED) {
+            if (current.positionMs > 0L) {
+                settingsRepository.markMediaIncomplete(
+                    ref = activeRef,
+                    isVideo = current.showVideoControls || guessIsVideo(activeRef),
+                    durationMs = current.durationMs.takeIf { it > 0L } ?: activeRef.durationMs,
+                    positionMs = current.positionMs
+                )
+            }
+            if (current.positionMs >= 1_000L) {
+                if (current.durationMs > 0L &&
+                    current.positionMs >= current.durationMs - ResumePolicy.RESUME_END_GUARD_MS
+                ) {
+                    settingsRepository.saveResumePosition(uri, 0L)
+                } else {
+                    settingsRepository.saveResumePosition(uri, current.positionMs)
+                }
             }
         }
         sendCommand(PlaybackCommands.SAVE_PROGRESS)

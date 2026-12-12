@@ -79,7 +79,7 @@ private val LightScheme = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0F172A),
     surfaceVariant = Color(0xFFE8EEF6),
-    onSurfaceVariant = Color(0xFF475569),
+    onSurfaceVariant = Color(0xFF334155),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFF8FAFC),
     surfaceContainer = Color(0xFFF1F5F9),
@@ -139,6 +139,17 @@ object MSMediaBrand {
     val ScreenHorizontalPadding = 16.dp
     val CardRadius = 18.dp
     val PillRadius = 50
+
+    /**
+     * Unified high-contrast visual focus indicator color used consistently
+     * across every screen, dialog, sheet, and interactive control.
+     */
+    @Composable
+    fun focusRingColor(theme: String): Color = when {
+        theme == Themes.CONTRAST -> Color(0xFFFFFF00)
+        isResolvedDarkTheme(theme) -> Color(0xFFFACC15)
+        else -> Color(0xFF1D4ED8)
+    }
 }
 
 private val AppTypography = Typography(

@@ -248,7 +248,7 @@ class MainActivity : ComponentActivity() {
             createDocumentLauncher.launch("text/csv" to "msmedia-history.csv")
         },
         openPermissions = { openAppSettings() },
-        requestMediaPermission = { requestMediaPermissionIfNeeded() },
+        requestMediaPermission = { requestMediaPermissionIfNeeded(forceFullAccess = true) },
         shareText = { text ->
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
@@ -297,6 +297,18 @@ class MainActivity : ComponentActivity() {
     // Window / picture in picture
     // ------------------------------------------------------------------
 
+    private fun isLargeScreen(): Boolean =
+        resources.configuration.smallestScreenWidthDp >= 600
+
+    private fun applyRequestedOrientation(orientation: Int) {
+        // Android 16/17 (API 36/37) ignores orientation locks on large screens (sw >= 600dp);
+        // keep adaptive orientation on tablets/foldables while allowing landscape fullscreen on phones.
+        if (isLargeScreen() && orientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) return
+        runCatching {
+            requestedOrientation = orientation
+        }
+    }
+
     private fun setFullscreenMode(enabled: Boolean) {
         fullscreenEnabled = enabled
         val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -310,20 +322,21 @@ class MainActivity : ComponentActivity() {
             if (!isPortraitVideo &&
                 resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
             ) {
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                applyRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE)
             }
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            applyRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED)
         }
     }
 
     private fun toggleScreenOrientation() {
-        requestedOrientation = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        val next = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
+        applyRequestedOrientation(next)
     }
 
     private fun enterPip() {
@@ -492,21 +505,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestMediaPermissionIfNeeded() {
+    private fun requestMediaPermissionIfNeeded(forceFullAccess: Boolean = false) {
         val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val hasFullVideo = ContextCompat.checkSelfPermission(
+                this@MainActivity,
+                Manifest.permission.READ_MEDIA_VIDEO
+            ) == PackageManager.PERMISSION_GRANTED
+            val hasPartialVisual = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                ) == PackageManager.PERMISSION_GRANTED
+            val hasAudio = ContextCompat.checkSelfPermission(
+                this@MainActivity,
+                Manifest.permission.READ_MEDIA_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
             buildList {
-                if (ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.READ_MEDIA_VIDEO
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
+                if (!hasFullVideo && (forceFullAccess || !hasPartialVisual)) {
                     add(Manifest.permission.READ_MEDIA_VIDEO)
                 }
-                if (ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.READ_MEDIA_AUDIO
-                    ) != PackageManager.PERMISSION_GRANTED
-                ) {
+                if (!hasAudio) {
                     add(Manifest.permission.READ_MEDIA_AUDIO)
                 }
             }

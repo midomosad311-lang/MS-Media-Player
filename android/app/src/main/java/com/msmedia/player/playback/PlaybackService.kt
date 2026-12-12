@@ -83,17 +83,36 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val currentKey = currentMediaKey()
             if (isPlaying) {
+                if (currentKey.isNotBlank()) {
+                    lastActiveMediaKey = currentKey
+                    recordActiveIncomplete()
+                }
                 startProgressSaver()
             } else {
                 stopProgressSaver()
-                saveCurrentProgress()
+                if (player.playbackState != Player.STATE_ENDED) {
+                    saveCurrentProgress()
+                }
             }
             updateAbRunnable()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            saveCurrentProgress()
+            val previousKey = lastActiveMediaKey
+            if (previousKey.isNotBlank() &&
+                (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+            ) {
+                settingsRepository.markMediaCompleted(previousKey)
+            } else {
+                saveCurrentProgress()
+            }
+            lastActiveMediaKey = mediaItem?.let(::mediaKeyFor).orEmpty()
+            if (player.isPlaying && lastActiveMediaKey.isNotBlank()) {
+                recordActiveIncomplete()
+            }
             saveSession()
             if (sleepActive && sleepStopAfterCurrent && mediaItem != null &&
                 (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
@@ -112,13 +131,14 @@ class PlaybackService : MediaSessionService() {
                 if (abB > abA && abB > 0L) {
                     player.seekTo(abA)
                     player.play()
-                }
-                saveCurrentProgress()
-                if (abB > abA && abB > 0L) {
                     saveSession()
                 } else {
-                    // The media finished: a stale "resume from" position near the
-                    // end would be confusing, so replaying it starts over.
+                    // Actual playback completion: remove from incomplete list and
+                    // clear stale resume position without modifying History.
+                    val finishedKey = currentMediaKey().ifBlank { lastActiveMediaKey }
+                    if (finishedKey.isNotBlank()) {
+                        settingsRepository.markMediaCompleted(finishedKey)
+                    }
                     saveSession(positionOverrideMs = 0L)
                     clearCurrentResumePosition()
                 }
@@ -421,6 +441,7 @@ class PlaybackService : MediaSessionService() {
         val title = args.getString(PlaybackCommands.EXTRA_TITLE).orEmpty().ifBlank { "YouTube" }
         val sourceUrl = args.getString(PlaybackCommands.EXTRA_SOURCE_URL).orEmpty()
         val durationMs = args.getLong(PlaybackCommands.EXTRA_DURATION_MS, 0L)
+        val startPositionMs = args.getLong(PlaybackCommands.EXTRA_POSITION_MS, 0L).coerceAtLeast(0L)
         val autoplay = args.getBoolean(PlaybackCommands.EXTRA_AUTOPLAY, true)
         val headers = bundleToMap(args.getBundle(PlaybackCommands.EXTRA_HEADERS))
         val mimeVideo = args.getString(PlaybackCommands.EXTRA_MIME_VIDEO).orEmpty()
@@ -470,6 +491,9 @@ class PlaybackService : MediaSessionService() {
         }
         if (durationMs > 0) {
             // Duration is informational; ExoPlayer discovers it while preparing.
+        }
+        if (startPositionMs > 0L) {
+            player.seekTo(startPositionMs)
         }
         player.prepare()
         if (autoplay) player.play()
@@ -598,12 +622,37 @@ class PlaybackService : MediaSessionService() {
         progressRunnable = null
     }
 
-    private fun clearCurrentResumePosition() {
+    private var lastActiveMediaKey: String = ""
+
+    private fun mediaKeyFor(item: MediaItem): String =
+        item.mediaId.ifBlank { item.localConfiguration?.uri?.toString().orEmpty() }
+
+    private fun currentMediaKey(): String =
+        player.currentMediaItem?.let(::mediaKeyFor).orEmpty()
+
+    private fun recordActiveIncomplete() {
         try {
             val item = player.currentMediaItem ?: return
-            val key = item.mediaId.ifBlank {
-                item.localConfiguration?.uri?.toString().orEmpty()
-            }
+            if (player.playbackState == Player.STATE_ENDED) return
+            val ref = mediaItemToRef(item, isCurrent = true)
+            if (ref.uri.isBlank()) return
+            val duration = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: ref.durationMs
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val isVideo = player.videoSize.width > 0 && player.videoSize.height > 0 &&
+                !ref.mimeType.startsWith("audio", ignoreCase = true)
+            settingsRepository.markMediaIncomplete(
+                ref = ref,
+                isVideo = isVideo,
+                durationMs = duration,
+                positionMs = position
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun clearCurrentResumePosition() {
+        try {
+            val key = currentMediaKey()
             if (key.isNotBlank()) settingsRepository.saveResumePosition(key, 0L)
         } catch (_: Throwable) {
         }
@@ -612,13 +661,23 @@ class PlaybackService : MediaSessionService() {
     private fun saveCurrentProgress() {
         try {
             val item = player.currentMediaItem ?: return
-            val key = item.mediaId.ifBlank {
-                item.localConfiguration?.uri?.toString().orEmpty()
-            }
+            if (player.playbackState == Player.STATE_ENDED) return
+            val key = mediaKeyFor(item)
             if (key.isBlank()) return
             val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
+            if (position > 0L) {
+                val ref = mediaItemToRef(item, isCurrent = true)
+                val isVideo = player.videoSize.width > 0 && player.videoSize.height > 0 &&
+                    !ref.mimeType.startsWith("audio", ignoreCase = true)
+                settingsRepository.markMediaIncomplete(
+                    ref = ref,
+                    isVideo = isVideo,
+                    durationMs = duration,
+                    positionMs = position
+                )
+            }
             if (position < 1_000L) return
-            val duration = player.duration
             if (duration > 0L && position >= duration - ResumePolicy.RESUME_END_GUARD_MS) {
                 settingsRepository.saveResumePosition(key, 0L)
                 return

@@ -24,6 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +52,7 @@ fun EqualizerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("equalizer")) },
+        title = { Text(str("equalizer"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(
                 Modifier
@@ -90,6 +93,7 @@ fun EqualizerDialog(
                             SelectableChip(
                                 label = presetLabel(preset),
                                 selected = eq.preset == preset,
+                                role = Role.RadioButton,
                                 onClick = {
                                     if (preset == "custom") {
                                         onApply(true, preset, levels)
@@ -142,7 +146,7 @@ fun EqualizerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(str("close")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("close")) }
         }
     )
 }
@@ -156,10 +160,13 @@ fun AudioDelayDialog(
 ) {
     var value by remember(currentMs) { mutableStateOf(currentMs.toFloat()) }
     val rounded = (value / 100f).toInt() * 100
+    val stepLabel = "${formatSecondsShort(100)} ${str("seconds_short")}"
+    val decreaseDesc = str("decrease_audio_delay", stepLabel)
+    val increaseDesc = str("increase_audio_delay", stepLabel)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(str("audio_delay")) },
+        title = { Text(str("audio_delay"), modifier = Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
@@ -170,7 +177,7 @@ fun AudioDelayDialog(
                 Spacer(Modifier.height(12.dp))
                 LabeledSlider(
                     title = str("offset_ms"),
-                    valueLabel = "$rounded ms",
+                    valueLabel = "$rounded ${str("ms_short")}",
                     value = value,
                     range = -2000f..2000f,
                     steps = 39,
@@ -195,26 +202,43 @@ fun AudioDelayDialog(
                             value = (value - 100f).coerceAtLeast(-2000f)
                             onApply((value / 100f).toInt() * 100)
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("-100 ms") }
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = decreaseDesc }
+                    ) {
+                        Text(
+                            "−$stepLabel",
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
                     TextButton(
                         onClick = {
                             value = (value + 100f).coerceAtMost(2000f)
                             onApply((value / 100f).toInt() * 100)
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text("+100 ms") }
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = increaseDesc }
+                    ) {
+                        Text(
+                            "+$stepLabel",
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onApply(rounded)
-                onDismiss()
-            }) { Text(str("apply")) }
+            TextButton(
+                onClick = {
+                    onApply(rounded)
+                    onDismiss()
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text(str("apply")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(str("cancel")) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(str("cancel")) }
         }
     )
 }

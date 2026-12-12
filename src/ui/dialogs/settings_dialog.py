@@ -257,6 +257,7 @@ class SettingsDialog(QDialog):
             band_layout = QVBoxLayout()
             band_layout.addWidget(QLabel(f"{freq} Hz", alignment=Qt.AlignCenter))
             slider = QSlider(Qt.Vertical)
+            slider.setAccessibleName(f"{freq} Hz")
             slider.setRange(-20, 20)
             slider.setValue(0)
             slider.setFixedHeight(100)
@@ -338,6 +339,7 @@ class SettingsDialog(QDialog):
         # Font color
         color_layout = QHBoxLayout()
         self.sub_font_color_btn = QPushButton()
+        self.sub_font_color_btn.setAccessibleName(self.tr("Font Color"))
         self.sub_font_color_btn.setFixedSize(30, 24)
         self.sub_font_color_btn.setStyleSheet(f"background-color: {subtitle_settings.get('font_color', '#FFFFFF')}; border: 1px solid #888;")
         self.sub_font_color_btn.clicked.connect(lambda: self._choose_color("font"))
@@ -349,6 +351,7 @@ class SettingsDialog(QDialog):
         # Background color
         bg_layout = QHBoxLayout()
         self.sub_bg_color_btn = QPushButton()
+        self.sub_bg_color_btn.setAccessibleName(self.tr("Background Color"))
         self.sub_bg_color_btn.setFixedSize(30, 24)
         self.sub_bg_color_btn.setStyleSheet(f"background-color: {subtitle_settings.get('background_color', '#00000080')}; border: 1px solid #888;")
         self.sub_bg_color_btn.clicked.connect(lambda: self._choose_color("background"))
@@ -550,8 +553,60 @@ class SettingsDialog(QDialog):
         return widget
 
     def _load_settings(self):
-        """Load current settings into UI"""
-        pass  # Settings loaded in _setup_ui
+        """Load current settings into UI widgets (used on init and Restore Defaults)."""
+        idx = self.lang_combo.findData(self.settings.get_language())
+        if idx >= 0:
+            self.lang_combo.setCurrentIndex(idx)
+        self.theme_combo.setCurrentIndex(0 if self.settings.get_theme() == "dark" else 1)
+        self.high_contrast_check.setChecked(self.settings.get_high_contrast())
+        self.hw_accel_check.setChecked(self.settings.get_hardware_acceleration())
+        try:
+            self.startup_combo.setCurrentIndex(
+                self.settings.STARTUP_MODES.index(self.settings.get_startup_behavior())
+            )
+        except (ValueError, AttributeError):
+            self.startup_combo.setCurrentIndex(0)
+
+        self.volume_spin.setValue(self.settings.get_volume())
+        self.speed_spin.setValue(self.settings.get_speed())
+        self.seek_spin.setValue(self.settings.get_seek_interval())
+        mode_map = {"off": 0, "one": 1, "all": 2}
+        self.repeat_combo.setCurrentIndex(mode_map.get(self.settings.get_repeat_mode(), 0))
+        self.shuffle_check.setChecked(self.settings.get_shuffle())
+        self.autoplay_check.setChecked(self.settings.get_autoplay_next())
+
+        eq = self.settings.get_equalizer_settings()
+        self.eq_enabled_check.setChecked(bool(eq.get("enabled", False)))
+        bands = eq.get("bands", [0] * 10)
+        for slider, val in zip(self.eq_bands, bands):
+            slider.setValue(int(val))
+        self.audio_sync_spin.setValue(self.settings.get_audio_sync())
+
+        sub = self.settings.get_subtitle_settings()
+        self.sub_enabled_check.setChecked(bool(sub.get("enabled", True)))
+        self.sub_font_size_spin.setValue(int(sub.get("font_size", 18)))
+        self.sub_font_color_btn.setStyleSheet(
+            f"background-color: {sub.get('font_color', '#FFFFFF')}; border: 1px solid #888;"
+        )
+        self.sub_bg_color_btn.setStyleSheet(
+            f"background-color: {sub.get('background_color', '#00000080')}; border: 1px solid #888;"
+        )
+
+        net = self.settings.get_network_settings()
+        self.buffer_spin.setValue(int(net.get("buffer_size", 8192)))
+        self.timeout_spin.setValue(int(net.get("timeout", 30)))
+        self.user_agent_edit.setText(str(net.get("user_agent", USER_AGENT)))
+
+        acc = self.settings.get_accessibility_settings()
+        self.sr_check.setChecked(bool(acc.get("screen_reader_support", True)))
+        self.announce_pos_check.setChecked(bool(acc.get("announce_position", True)))
+        self.announce_shortcuts_check.setChecked(bool(acc.get("announce_shortcuts", True)))
+        self.kb_nav_check.setChecked(bool(acc.get("keyboard_navigation", True)))
+
+        pl = self.settings.get_playlist_settings()
+        self.pl_autoload_check.setChecked(bool(pl.get("auto_load", True)))
+        self.pl_save_check.setChecked(bool(pl.get("save_on_exit", True)))
+        self.pl_loop_check.setChecked(bool(pl.get("loop_playlist", False)))
 
     def _apply_settings(self):
         """Apply settings"""
@@ -623,7 +678,7 @@ class SettingsDialog(QDialog):
         self.settings.set_playlist_settings(pl_settings)
 
         # Apply theme immediately
-        self.settings.apply_theme(self.parent().app if hasattr(self.parent(), 'app') else None)
+        self.settings.apply_theme(QApplication.instance())
 
     def _reset_defaults(self):
         """Reset to defaults"""

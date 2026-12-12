@@ -48,6 +48,7 @@ class SettingsManager(QObject):
         self.config.set("high_contrast", enabled)
         self.theme_manager.apply_high_contrast(enabled)
         self.settings_changed.emit("high_contrast", enabled)
+        self.theme_changed.emit(self.get_theme())
 
     def get_hardware_acceleration(self) -> bool:
         return self.config.get("hardware_acceleration", True)
@@ -300,12 +301,17 @@ class SettingsManager(QObject):
             return False
 
     def reset_to_defaults(self):
-        """Reset all settings to defaults"""
+        """Reset all settings to factory defaults"""
+        defaults = self.config.get_default_config()
         default_keys = [
             "language", "theme", "high_contrast", "hardware_acceleration",
-            "volume", "speed", "seek_interval", "repeat_mode", "shuffle",
-            "equalizer", "audio_sync", "subtitle", "network",
-            "accessibility", "playlist"
+            "startup_behavior", "volume", "speed", "seek_interval",
+            "repeat_mode", "shuffle", "equalizer", "audio_sync", "subtitle",
+            "network", "accessibility", "playlist"
         ]
         for key in default_keys:
-            self.config.set(key, self.config._load_config().get(key))
+            if key in defaults:
+                self.config.set(key, defaults[key])
+                self.settings_changed.emit(key, defaults[key])
+        self.apply_theme(QApplication.instance())
+        self.theme_changed.emit(self.get_theme())

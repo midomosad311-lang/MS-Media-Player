@@ -45,6 +45,7 @@ object PlaybackCommands {
     const val EXTRA_AUDIO_ONLY = "audio_only"
     const val EXTRA_SOURCE_URL = "source_url"
     const val EXTRA_DURATION_MS = "duration_ms"
+    const val EXTRA_POSITION_MS = "position_ms"
     const val EXTRA_AUTOPLAY = "autoplay"
 
     val allCommands: List<SessionCommand> = listOf(

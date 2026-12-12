@@ -70,7 +70,7 @@ class ThemeManager:
         "window": "#FFFFFF",
         "window_text": "#000000",
         "base": "#FFFFFF",
-        "alternate_base": "#FFFF00",
+        "alternate_base": "#EAEAEA",
         "tool_tip_base": "#FFFF00",
         "tool_tip_text": "#000000",
         "text": "#000000",
@@ -80,8 +80,8 @@ class ThemeManager:
         "link": "#0000FF",
         "highlight": "#0000FF",
         "highlighted_text": "#FFFFFF",
-        "disabled_text": "#808080",
-        "disabled_button_text": "#808080",
+        "disabled_text": "#595959",
+        "disabled_button_text": "#CCCCCC",
         "border": "#000000",
         "focus": "#FF0000",
         "progress_bg": "#000000",
@@ -98,7 +98,7 @@ class ThemeManager:
         "window": "#000000",
         "window_text": "#FFFFFF",
         "base": "#000000",
-        "alternate_base": "#FFFF00",
+        "alternate_base": "#1A1A1A",
         "tool_tip_base": "#FFFF00",
         "tool_tip_text": "#000000",
         "text": "#FFFFFF",
@@ -108,8 +108,8 @@ class ThemeManager:
         "link": "#FFFF00",
         "highlight": "#FFFF00",
         "highlighted_text": "#000000",
-        "disabled_text": "#808080",
-        "disabled_button_text": "#808080",
+        "disabled_text": "#A0A0A0",
+        "disabled_button_text": "#595959",
         "border": "#FFFFFF",
         "focus": "#FFFF00",
         "progress_bg": "#FFFFFF",
@@ -131,6 +131,8 @@ class ThemeManager:
         """Apply theme to application"""
         self.current_theme = theme
         self.high_contrast = high_contrast
+        if app is None:
+            app = QApplication.instance()
 
         if high_contrast:
             if theme == "light":
@@ -191,15 +193,24 @@ class ThemeManager:
             background-color: {colors['window']};
         }}
 
+        ControlPanel {{
+            border-top: 2px solid {colors['border']};
+            background-color: {colors['base']};
+        }}
+
         QPushButton {{
             background-color: {colors['button']};
             color: {colors['button_text']};
             border: 2px solid {colors['border']};
             border-radius: 4px;
-            padding: 8px 16px;
+            padding: 6px 10px;
             font-weight: bold;
-            min-height: 32px;
+            min-height: 28px;
+        }}
+
+        QDialogButtonBox QPushButton {{
             min-width: 80px;
+            padding: 8px 16px;
         }}
 
         QPushButton:hover {{
@@ -218,9 +229,20 @@ class ThemeManager:
             border-color: {colors['disabled_text']};
         }}
 
+        QPushButton:checked {{
+            background-color: {colors['highlight']};
+            color: {colors['highlighted_text']};
+            border: 2px solid {colors['focus']};
+        }}
+
         QPushButton:focus {{
             border: 3px solid {colors['focus']};
             outline: none;
+        }}
+
+        QSlider:focus {{
+            border: 2px solid {colors['focus']};
+            border-radius: 6px;
         }}
 
         QSlider::groove:horizontal {{
@@ -317,6 +339,15 @@ class ThemeManager:
             border-color: {colors['focus']};
         }}
 
+        QComboBox:focus {{
+            border: 3px solid {colors['focus']};
+        }}
+
+        QComboBox:disabled {{
+            color: {colors['disabled_text']};
+            border-color: {colors['disabled_text']};
+        }}
+
         QComboBox::drop-down {{
             border: none;
             width: 20px;
@@ -383,6 +414,10 @@ class ThemeManager:
             color: {colors['highlighted_text']};
         }}
 
+        QTabBar::tab:focus {{
+            border: 3px solid {colors['focus']};
+        }}
+
         QListWidget, QTreeWidget, QTableWidget {{
             background-color: {colors['base']};
             color: {colors['text']};
@@ -390,6 +425,10 @@ class ThemeManager:
             alternate-background-color: {colors['alternate_base']};
             selection-background-color: {colors['highlight']};
             selection-color: {colors['highlighted_text']};
+        }}
+
+        QListWidget:focus, QTreeWidget:focus, QTableWidget:focus {{
+            border: 3px solid {colors['focus']};
         }}
 
         QListWidget::item:focus, QTreeWidget::item:focus, QTableWidget::item:focus {{
@@ -464,6 +503,17 @@ class ThemeManager:
         QCheckBox, QRadioButton {{
             spacing: 8px;
             color: {colors['text']};
+            padding: 3px 6px;
+            border: 2px solid transparent;
+            border-radius: 4px;
+        }}
+
+        QCheckBox:focus, QRadioButton:focus {{
+            border: 3px solid {colors['focus']};
+        }}
+
+        QCheckBox:disabled, QRadioButton:disabled {{
+            color: {colors['disabled_text']};
         }}
 
         QCheckBox::indicator, QRadioButton::indicator {{
@@ -504,6 +554,8 @@ class ThemeManager:
 
         QLabel {{
             color: {colors['text']};
+            border: none;
+            background: transparent;
         }}
 
         QHeaderView::section {{

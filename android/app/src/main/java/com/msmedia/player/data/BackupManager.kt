@@ -172,6 +172,39 @@ object BackupManager {
         }
     }
 
+    fun exportHistoryOperationsCsv(
+        context: Context,
+        uri: Uri,
+        operations: List<HistoryOperation>,
+        headers: List<String>,
+        typeLabels: Map<String, String>,
+        amLabel: String,
+        pmLabel: String
+    ): Boolean {
+        return try {
+            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write(headers.joinToString(",") { csvCell(it) })
+                    writer.newLine()
+                    operations.sortedByDescending { it.openedAt }.forEach { op ->
+                        val row = listOf(
+                            op.displayTitle,
+                            op.uri,
+                            typeLabels[op.itemType] ?: op.itemType,
+                            TimeFormat.formatOperationDate(op.openedAt),
+                            TimeFormat.formatOperationTime12h(op.openedAt, amLabel, pmLabel)
+                        )
+                        writer.write(row.joinToString(",") { csvCell(it) })
+                        writer.newLine()
+                    }
+                }
+            } ?: return false
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     private fun formatDate(timestampMs: Long, locale: Locale): String {
         if (timestampMs <= 0L) return ""
         return try {

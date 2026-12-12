@@ -84,18 +84,20 @@ import com.msmedia.player.ui.components.ConfirmDialog
 import com.msmedia.player.ui.components.EqualizerDialog
 import com.msmedia.player.ui.components.InputDialog
 import com.msmedia.player.ui.components.LabeledSlider
+import com.msmedia.player.ui.components.LanguageSwitcherDialog
 import com.msmedia.player.ui.components.PageHeader
 import com.msmedia.player.ui.components.PaletteDialog
 import com.msmedia.player.ui.components.ScreenList
 import com.msmedia.player.ui.components.SettingRow
 import com.msmedia.player.ui.components.SurfaceCard
 import com.msmedia.player.ui.components.SwitchRow
+import com.msmedia.player.ui.components.itemsCountLabel
+import com.msmedia.player.ui.components.localizedColorName
 import com.msmedia.player.ui.components.offsetLabel
 import com.msmedia.player.ui.components.parseColor
 import com.msmedia.player.ui.components.percentLabel
 import com.msmedia.player.ui.components.presetLabel
 import com.msmedia.player.ui.components.quickSkipLabel
-import com.msmedia.player.ui.components.itemsCountLabel
 import com.msmedia.player.ui.components.str
 import com.msmedia.player.util.TimeFormat
 import kotlin.math.roundToInt
@@ -609,6 +611,11 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                                 } else {
                                     "••••••"
                                 },
+                                accessibilityValue = if (settings.network.youtubeApiKey.isBlank()) {
+                                    str("youtube_api_key_auto")
+                                } else {
+                                    str("value_configured")
+                                },
                                 icon = AppIcons.YouTube,
                                 onClick = { inputTarget = "yt_api_key" }
                             )
@@ -651,6 +658,11 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                                     } else {
                                         "••••••"
                                     },
+                                    accessibilityValue = if (settings.network.proxyPass.isBlank()) {
+                                        str("none")
+                                    } else {
+                                        str("value_configured")
+                                    },
                                     icon = AppIcons.Link,
                                     onClick = { inputTarget = "proxy_pass" }
                                 )
@@ -689,6 +701,7 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                     SettingsGroup {
                         SettingRow(
                             title = str("screen_reader"),
+                            subtitle = str("screen_reader_always_on_desc"),
                             icon = AppIcons.Headphones
                         )
                         SwitchRow(
@@ -823,15 +836,8 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
     if (target != null) {
         when (target) {
             "language" -> {
-                val options = listOf(
-                    ChoiceOption(Languages.SYSTEM, str("language_system"))
-                ) + Languages.codes.map {
-                    ChoiceOption(it, Languages.nativeNames[it] ?: it)
-                }
-                ChoiceDialog(
-                    title = str("language"),
-                    options = options,
-                    selected = settings.language,
+                LanguageSwitcherDialog(
+                    selectedLanguage = settings.language,
                     onSelect = { vm.setLanguage(it) },
                     onDismiss = { choiceTarget = null }
                 )
@@ -1082,7 +1088,7 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
             customSeconds == null
         AlertDialog(
             onDismissRequest = { showCustomQuickSkip = false },
-            title = { Text(str("seek_interval")) },
+            title = { Text(str("seek_interval"), modifier = Modifier.semantics { heading() }) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -1126,11 +1132,15 @@ fun SettingsScreen(vm: PlayerViewModel, innerPadding: PaddingValues) {
                         customSeconds?.let(vm::setSeekStep)
                         showCustomQuickSkip = false
                     },
-                    enabled = customSeconds != null && customSeconds > 0
+                    enabled = customSeconds != null && customSeconds > 0,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(str("ok")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomQuickSkip = false }) {
+                TextButton(
+                    onClick = { showCustomQuickSkip = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(str("cancel"))
                 }
             }
@@ -1271,11 +1281,12 @@ private fun ColorChoiceRow(
     colorHex: String,
     onClick: () -> Unit
 ) {
+    val colorName = localizedColorName(colorHex)
     SettingRow(
         title = title,
         icon = AppIcons.Palette,
         onClick = onClick,
-        accessibilityLabel = "$title. $colorHex",
+        accessibilityLabel = "$title. $colorName",
         trailing = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -1291,7 +1302,7 @@ private fun ColorChoiceRow(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    colorHex,
+                    colorName,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )

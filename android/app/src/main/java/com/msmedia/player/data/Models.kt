@@ -70,6 +70,163 @@ data class Bookmark(
     val createdAt: Long = 0L
 )
 
+object HistoryItemTypes {
+    const val AUDIO = "audio"
+    const val VIDEO = "video"
+    const val FOLDER = "folder"
+    const val URL = "url"
+    const val YOUTUBE = "youtube"
+
+    fun infer(ref: MediaRef, isVideo: Boolean): String = when {
+        ref.isYouTube -> YOUTUBE
+        ref.isNetwork -> URL
+        isVideo || ref.mimeType.startsWith("video", ignoreCase = true) -> VIDEO
+        else -> AUDIO
+    }
+}
+
+/**
+ * One independent open/playback operation recorded in the user's history log.
+ * Repeated opens of the same file, folder, URL, or YouTube item are NEVER
+ * merged or overwritten; each open gets its own [id] and exact [openedAt].
+ */
+@Serializable
+data class HistoryOperation(
+    val id: String = "",
+    val uri: String = "",
+    val title: String = "",
+    val itemType: String = HistoryItemTypes.AUDIO,
+    val mimeType: String = "",
+    val isVideo: Boolean = false,
+    val isNetwork: Boolean = false,
+    val isYouTube: Boolean = false,
+    val sourceUrl: String = "",
+    val durationMs: Long = 0L,
+    val openedAt: Long = 0L
+) {
+    val displayTitle: String
+        get() = title.ifBlank { uri.substringAfterLast('/').ifBlank { uri } }
+
+    fun toMediaRef(): MediaRef = MediaRef(
+        uri = uri,
+        title = title,
+        mimeType = mimeType,
+        durationMs = durationMs,
+        isNetwork = isNetwork,
+        isYouTube = isYouTube,
+        sourceUrl = sourceUrl,
+        addedAt = openedAt
+    )
+}
+
+/**
+ * One media item that the user started playing and has NOT yet finished.
+ * Tracked strictly by actual playback state (added when playback starts,
+ * updated with the latest position, and removed automatically upon actual
+ * playback completion — independent of History and never based on a duration
+ * threshold).
+ */
+@Serializable
+data class IncompleteMediaItem(
+    val uri: String = "",
+    val title: String = "",
+    val itemType: String = HistoryItemTypes.AUDIO,
+    val mimeType: String = "",
+    val isVideo: Boolean = false,
+    val isNetwork: Boolean = false,
+    val isYouTube: Boolean = false,
+    val sourceUrl: String = "",
+    val durationMs: Long = 0L,
+    val lastPositionMs: Long = 0L,
+    val startedAt: Long = 0L,
+    val updatedAt: Long = 0L
+) {
+    val displayTitle: String
+        get() = title.ifBlank { uri.substringAfterLast('/').ifBlank { uri } }
+
+    val progressFraction: Float
+        get() = if (durationMs > 0L) {
+            (lastPositionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+
+    fun toMediaRef(): MediaRef = MediaRef(
+        uri = uri,
+        title = title,
+        mimeType = mimeType,
+        durationMs = durationMs,
+        isNetwork = isNetwork,
+        isYouTube = isYouTube,
+        sourceUrl = sourceUrl,
+        addedAt = updatedAt
+    )
+}
+
+/** Pure, deterministic history-operation rules (unit-tested on JVM). */
+object HistoryOperationsLogic {
+    fun recordOperation(
+        current: List<HistoryOperation>,
+        operation: HistoryOperation,
+        maxEntries: Int = 1000
+    ): List<HistoryOperation> {
+        if (operation.uri.isBlank()) return current
+        return (listOf(operation) + current)
+            .sortedByDescending { it.openedAt }
+            .take(maxEntries.coerceAtLeast(1))
+    }
+
+    fun otherOperationsFor(
+        all: List<HistoryOperation>,
+        target: HistoryOperation
+    ): List<HistoryOperation> = all
+        .filter { it.uri == target.uri && it.id != target.id }
+        .sortedByDescending { it.openedAt }
+
+    fun allOperationsForUri(
+        all: List<HistoryOperation>,
+        uri: String
+    ): List<HistoryOperation> = all
+        .filter { it.uri == uri }
+        .sortedByDescending { it.openedAt }
+}
+
+/** Pure, state-driven incomplete-content lifecycle (no duration thresholds). */
+object IncompleteMediaLogic {
+    fun markStarted(
+        current: List<IncompleteMediaItem>,
+        item: IncompleteMediaItem,
+        maxEntries: Int = 200
+    ): List<IncompleteMediaItem> {
+        if (item.uri.isBlank()) return current
+        val existing = current.firstOrNull { it.uri == item.uri }
+        val merged = item.copy(
+            title = item.title.ifBlank { existing?.title.orEmpty() },
+            mimeType = item.mimeType.ifBlank { existing?.mimeType.orEmpty() },
+            sourceUrl = item.sourceUrl.ifBlank { existing?.sourceUrl.orEmpty() },
+            durationMs = maxOf(item.durationMs, existing?.durationMs ?: 0L),
+            lastPositionMs = if (item.lastPositionMs >= 0L) {
+                item.lastPositionMs
+            } else {
+                existing?.lastPositionMs ?: 0L
+            },
+            startedAt = existing?.startedAt?.takeIf { it > 0L } ?: item.startedAt,
+            updatedAt = maxOf(item.updatedAt, existing?.updatedAt ?: 0L)
+        )
+        return (listOf(merged) + current.filterNot { it.uri == item.uri })
+            .sortedByDescending { it.updatedAt }
+            .take(maxEntries.coerceAtLeast(1))
+    }
+
+    fun markCompleted(
+        current: List<IncompleteMediaItem>,
+        uri: String
+    ): List<IncompleteMediaItem> {
+        if (uri.isBlank()) return current
+        return current.filterNot { it.uri == uri }
+    }
+}
+
 /**
  * One persisted row in the on-device watch/listen history.  [listenedMs] is the
  * accumulated media time really played (seeking does not count), so the user
@@ -213,6 +370,8 @@ data class AppSettings(
     val recentFiles: List<MediaRef> = emptyList(),
     val recentUrls: List<String> = emptyList(),
     val history: List<HistoryEntry> = emptyList(),
+    val historyOperations: List<HistoryOperation> = emptyList(),
+    val incompleteItems: List<IncompleteMediaItem> = emptyList(),
     val lastSession: SessionState = SessionState(),
     val bookmarks: Map<String, List<Bookmark>> = emptyMap(),
     val namedPlaylists: Map<String, List<MediaRef>> = emptyMap(),
@@ -322,16 +481,26 @@ object SmartPlaylistBuilder {
             .sortedByDescending { it.addedAt }
             .take(MAX_SMART_ITEMS)
 
-        SmartPlaylists.UNFINISHED -> settings.history
-            .asSequence()
-            .filter {
-                it.durationMs > 0L && it.listenedMs > 0L &&
-                    it.listenedMs < it.durationMs - UNFINISHED_GUARD_MS
-            }
-            .sortedByDescending { it.lastPlayedAt }
-            .take(MAX_SMART_ITEMS)
-            .map { it.toMediaRef() }
-            .toList()
+        SmartPlaylists.UNFINISHED -> if (settings.incompleteItems.isNotEmpty()) {
+            settings.incompleteItems
+                .asSequence()
+                .filter { it.uri.isNotBlank() }
+                .sortedByDescending { it.updatedAt }
+                .take(MAX_SMART_ITEMS)
+                .map { it.toMediaRef() }
+                .toList()
+        } else {
+            settings.history
+                .asSequence()
+                .filter {
+                    it.durationMs > 0L && it.listenedMs > 0L &&
+                        it.listenedMs < it.durationMs - UNFINISHED_GUARD_MS
+                }
+                .sortedByDescending { it.lastPlayedAt }
+                .take(MAX_SMART_ITEMS)
+                .map { it.toMediaRef() }
+                .toList()
+        }
 
         else -> emptyList()
     }

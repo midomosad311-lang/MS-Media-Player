@@ -64,6 +64,30 @@ class TimeFormatTest {
     }
 
     @Test
+    fun spokenDuration_zeroUsesPluralNotSingular_allLanguages() {
+        // Regression: French and Portuguese previously announced "1 seconde" / "1 segundo" for 0 ms.
+        assertEquals("0 seconds", TimeFormat.spokenDuration(0, "en"))
+        assertEquals("0 secondes", TimeFormat.spokenDuration(0, "fr"))
+        assertEquals("0 segundos", TimeFormat.spokenDuration(0, "pt"))
+        assertEquals("0 segundos", TimeFormat.spokenDuration(0, "es"))
+        assertEquals("0 secondi", TimeFormat.spokenDuration(0, "it"))
+        assertEquals("0 saniye", TimeFormat.spokenDuration(0, "tr"))
+        assertEquals("0 ثانية", TimeFormat.spokenDuration(0, "ar"))
+    }
+
+    @Test
+    fun spokenDuration_singularAndPluralForms() {
+        assertEquals("1 second", TimeFormat.spokenDuration(1_000, "en"))
+        assertEquals("1 minute, 5 seconds", TimeFormat.spokenDuration(65_000, "en"))
+        assertEquals("1 seconde", TimeFormat.spokenDuration(1_000, "fr"))
+        assertEquals("2 secondes", TimeFormat.spokenDuration(2_000, "fr"))
+        assertEquals("ثانية واحدة", TimeFormat.spokenDuration(1_000, "ar"))
+        assertEquals("ثانيتان", TimeFormat.spokenDuration(2_000, "ar"))
+        assertEquals("5 ثوانٍ", TimeFormat.spokenDuration(5_000, "ar"))
+        assertEquals("1 hora", TimeFormat.spokenDuration(3_600_000, "pt"))
+    }
+
+    @Test
     fun formatDate_isDeterministicForLocale() {
         val stamp = 1_700_000_000_000L
         val first = TimeFormat.formatDate(stamp, Locale.US)

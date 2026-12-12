@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,6 +62,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,9 +87,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +111,7 @@ import com.msmedia.player.playback.PlayerUiState
 import com.msmedia.player.playback.PlayerViewModel
 import com.msmedia.player.ui.LocalAppActions
 import com.msmedia.player.ui.LocalAppSettings
+import com.msmedia.player.ui.components.AccessibilityLiveRegion
 import com.msmedia.player.ui.components.AppIcons
 import com.msmedia.player.ui.components.AudioDelayDialog
 import com.msmedia.player.ui.components.ChoiceDialog
@@ -120,10 +125,10 @@ import com.msmedia.player.ui.components.PlayerMoreOptionsSheet
 import com.msmedia.player.ui.components.SelectableChip
 import com.msmedia.player.ui.components.SmallIconButton
 import com.msmedia.player.ui.components.SurfaceCard
-import com.msmedia.player.ui.components.accessibleActionSemantics
 import com.msmedia.player.ui.components.accessibleClick
 import com.msmedia.player.ui.components.forwardStepLabel
 import com.msmedia.player.ui.components.hapticClick
+import com.msmedia.player.ui.components.msInteractiveBorder
 import com.msmedia.player.ui.components.parseColor
 import com.msmedia.player.ui.components.percentLabel
 import com.msmedia.player.ui.components.quickSkipLabel
@@ -149,7 +154,8 @@ fun PlayerScreen(
     val actions = LocalAppActions.current
     val eq by vm.eqState.collectAsStateWithLifecycle()
     val artwork by vm.artwork.collectAsStateWithLifecycle()
-    val view = LocalView.current
+    var positionLiveText by remember { mutableStateOf("") }
+    var positionLiveNonce by remember { mutableLongStateOf(0L) }
 
     var showMoreOptions by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
@@ -167,10 +173,11 @@ fun PlayerScreen(
     var lastAnnouncedPositionMs by remember(state.current?.uri) {
         mutableStateOf(state.positionMs)
     }
+    val lang = LocalStrings.current.language
     val positionAnnouncement = str(
         "position_announcement",
-        TimeFormat.formatTime(state.positionMs),
-        TimeFormat.formatTime((state.durationMs - state.positionMs).coerceAtLeast(0L))
+        TimeFormat.spokenDuration(state.positionMs, lang),
+        TimeFormat.spokenDuration((state.durationMs - state.positionMs).coerceAtLeast(0L), lang)
     )
 
     LaunchedEffect(
@@ -188,7 +195,8 @@ fun PlayerScreen(
             settings.accessibility.announcePosition &&
             abs(difference) >= 2_000L
         ) {
-            view.announceForAccessibility(positionAnnouncement)
+            positionLiveText = positionAnnouncement
+            positionLiveNonce += 1L
         }
         lastAnnouncedPositionMs = state.positionMs
     }
@@ -293,11 +301,13 @@ fun PlayerScreen(
                     hint = str("no_media_hint"),
                     action = {
                         val openFile = { actions.pickMedia() }
+                        val openFileInteraction = remember { MutableInteractionSource() }
                         Button(
                             onClick = openFile,
-                            modifier = Modifier.accessibleActionSemantics(
-                                label = str("open_file"),
-                                action = openFile
+                            interactionSource = openFileInteraction,
+                            modifier = Modifier.msInteractiveBorder(
+                                interactionSource = openFileInteraction,
+                                shape = RoundedCornerShape(50)
                             )
                         ) {
                             Text(str("open_file"))
@@ -350,9 +360,21 @@ fun PlayerScreen(
         ) {
             persistentVideoSurface(settings.videoResizeMode, Modifier.fillMaxSize())
 
+            val showControlsLabel = str("show_controls")
             Box(
                 Modifier
                     .fillMaxSize()
+                    .then(
+                        if (!controlsVisible) {
+                            Modifier.accessibleClick(
+                                label = showControlsLabel,
+                                action = { controlsVisible = true },
+                                showFocusRing = false
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = { controlsVisible = !controlsVisible },
@@ -454,11 +476,6 @@ fun PlayerScreen(
                                 description = str("enter_pip"),
                                 onClick = { actions.enterPip() }
                             )
-                            SmallIconButton(
-                                icon = AppIcons.MoreVert,
-                                description = str("more_options"),
-                                onClick = { showMoreOptions = true }
-                            )
                         }
                     }
                 }
@@ -487,7 +504,8 @@ fun PlayerScreen(
                         stepSec = settings.seekIntervalSec.coerceAtLeast(1),
                         resizeMode = settings.videoResizeMode,
                         onToggleFullscreen = { actions.setFullscreen(!fullscreen) },
-                        onCycleAspect = cycleResizeMode
+                        onCycleAspect = cycleResizeMode,
+                        onMoreOptions = { showMoreOptions = true }
                     )
                 }
             }
@@ -498,14 +516,13 @@ fun PlayerScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Clean action top bar (Back + Video-only Rotate/PiP/Fullscreen + More Options)
+            // Clean action top bar (Back + Title + Video-only PiP/Fullscreen; More Options moved to bottom)
             PlayerTopBar(
                 state = state,
                 fullscreen = fullscreen,
                 onBack = { actions.navigateBack() },
                 onPip = { actions.enterPip() },
-                onFullscreen = { actions.setFullscreen(!fullscreen) },
-                onMoreClick = { showMoreOptions = true }
+                onFullscreen = { actions.setFullscreen(!fullscreen) }
             )
 
             if (state.showVideoControls) {
@@ -525,11 +542,23 @@ fun PlayerScreen(
                 val maxVideoHeightDp = (screenHeightDp * 0.56f).coerceAtLeast(minVideoHeightDp)
                 val videoHeightDp = desiredHeightDp.coerceIn(minVideoHeightDp, maxVideoHeightDp)
 
+                val showPortraitControlsLabel = str("show_controls")
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(videoHeightDp.dp)
                         .background(Color.Black)
+                        .then(
+                            if (!controlsVisible) {
+                                Modifier.accessibleClick(
+                                    label = showPortraitControlsLabel,
+                                    action = { controlsVisible = true },
+                                    showFocusRing = false
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onTap = { controlsVisible = !controlsVisible },
@@ -615,11 +644,6 @@ fun PlayerScreen(
                                         description = str("rotate_screen"),
                                         onClick = { actions.toggleOrientation() }
                                     )
-                                    SmallIconButton(
-                                        icon = AppIcons.Fullscreen,
-                                        description = str("fullscreen"),
-                                        onClick = { actions.setFullscreen(true) }
-                                    )
                                 }
                             }
                         }
@@ -698,6 +722,10 @@ fun PlayerScreen(
                 }
 
                 PlaybackErrorCard(state = state, vm = vm)
+
+                // 6. More Options — strictly positioned at the bottom as the LAST item in
+                // visual, keyboard, and TalkBack traversal order.
+                MoreOptionsBottomButton(onClick = { showMoreOptions = true })
             }
         }
     }
@@ -721,7 +749,7 @@ fun PlayerScreen(
             parsedSeconds == null
         AlertDialog(
             onDismissRequest = { showCustomStepDialog = false },
-            title = { Text(str("seek_interval")) },
+            title = { Text(str("seek_interval"), modifier = Modifier.semantics { heading() }) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -770,16 +798,25 @@ fun PlayerScreen(
                         parsedSeconds?.let { vm.setSeekStep(it) }
                         showCustomStepDialog = false
                     },
-                    enabled = parsedSeconds != null && parsedSeconds > 0
+                    enabled = parsedSeconds != null && parsedSeconds > 0,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text(str("done")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomStepDialog = false }) {
+                TextButton(
+                    onClick = { showCustomStepDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
                     Text(str("cancel"))
                 }
             }
         )
     }
+
+    AccessibilityLiveRegion(
+        text = positionLiveText,
+        nonce = positionLiveNonce
+    )
 
     if (showSleep) {
         SleepTimerDialog(
@@ -877,8 +914,7 @@ private fun PlayerTopBar(
     fullscreen: Boolean,
     onBack: () -> Unit,
     onPip: () -> Unit,
-    onFullscreen: () -> Unit,
-    onMoreClick: () -> Unit
+    onFullscreen: () -> Unit
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -914,14 +950,42 @@ private fun PlayerTopBar(
                 )
                 SmallIconButton(
                     icon = if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
-                    description = str("fullscreen"),
+                    description = if (fullscreen) str("exit_fullscreen") else str("fullscreen"),
                     onClick = onFullscreen
                 )
             }
-            SmallIconButton(
-                icon = AppIcons.MoreVert,
-                description = str("more_options"),
-                onClick = onMoreClick
+        }
+    }
+}
+
+@Composable
+private fun MoreOptionsBottomButton(onClick: () -> Unit) {
+    val label = str("more_options")
+    SurfaceCard(
+        onClick = onClick,
+        accessibilityLabel = label
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = AppIcons.MoreVert,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1048,10 +1112,16 @@ private fun ActiveStatusBadges(
             )
         }
         if (hasAb) {
-            val aText = if (state.abA > 0L) TimeFormat.formatTime(state.abA) else "0:00"
-            val bText = if (state.abB > 0L) TimeFormat.formatTime(state.abB) else "—"
+            val abLabel = when {
+                state.abA > 0L && state.abB > 0L ->
+                    "${str("ab_loop")}: ${TimeFormat.formatTime(state.abA)} – ${TimeFormat.formatTime(state.abB)}"
+                state.abA > 0L ->
+                    "${str("ab_loop")}: ${str("ab_point_a")} ${TimeFormat.formatTime(state.abA)}"
+                else ->
+                    "${str("ab_loop")}: ${str("ab_point_b")} ${TimeFormat.formatTime(state.abB)}"
+            }
             SelectableChip(
-                label = "A–B: $aText – $bText",
+                label = abLabel,
                 selected = true,
                 onClick = onAbClick
             )
@@ -1131,14 +1201,17 @@ private fun FullscreenOverlayControls(
     stepSec: Int,
     resizeMode: String,
     onToggleFullscreen: () -> Unit,
-    onCycleAspect: () -> Unit
+    onCycleAspect: () -> Unit,
+    onMoreOptions: () -> Unit
 ) {
-    val view = LocalView.current
     val strings = LocalStrings.current
     val lang = strings.language
+    val autoAnnouncePosition = LocalAppSettings.current.accessibility.announcePosition
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var speedExpanded by remember { mutableStateOf(false) }
+    var seekAnnouncement by remember { mutableStateOf("") }
+    var seekAnnouncementNonce by remember { mutableLongStateOf(0L) }
 
     val duration = state.durationMs
     val live = duration <= 0L
@@ -1147,12 +1220,35 @@ private fun FullscreenOverlayControls(
     val shownPositionMs = if (live) state.positionMs else (duration * shownFraction).toLong()
     val remainingMs = if (live) 0L else (duration - shownPositionMs).coerceAtLeast(0L)
     val shownPercent = (shownFraction * 100f).roundToInt().coerceIn(0, 100)
-    val sliderDescription = if (live) str("live_stream") else str("seek_slider_desc", percentLabel(shownPercent))
+    val sliderTitle = if (live) str("live_stream") else str("seek_slider_title")
+    val sliderStateText = if (live) {
+        str("live_stream")
+    } else {
+        str(
+            "seek_slider_state",
+            TimeFormat.spokenDuration(shownPositionMs, lang),
+            TimeFormat.spokenDuration(duration, lang),
+            percentLabel(shownPercent)
+        )
+    }
+
+    fun announceFullscreenPosition(targetMs: Long) {
+        if (duration <= 0L) return
+        val clamped = targetMs.coerceIn(0L, duration)
+        val rem = (duration - clamped).coerceAtLeast(0L)
+        seekAnnouncement = strings.t(
+            "position_announcement",
+            TimeFormat.spokenDuration(clamped, lang),
+            TimeFormat.spokenDuration(rem, lang)
+        )
+        seekAnnouncementNonce += 1L
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        AccessibilityLiveRegion(text = seekAnnouncement, nonce = seekAnnouncementNonce)
         // High-contrast seek slider on dark scrim
         Slider(
             value = shownFraction * 100f,
@@ -1164,14 +1260,9 @@ private fun FullscreenOverlayControls(
                 if (dragging && duration > 0L) {
                     val targetMs = (duration * dragFraction).toLong()
                     vm.seekTo(targetMs)
-                    val rem = (duration - targetMs).coerceAtLeast(0L)
-                    view.announceForAccessibility(
-                        strings.t(
-                            "position_announcement",
-                            TimeFormat.formatTime(targetMs),
-                            TimeFormat.formatTime(rem)
-                        )
-                    )
+                    if (!autoAnnouncePosition) {
+                        announceFullscreenPosition(targetMs)
+                    }
                 }
                 dragging = false
             },
@@ -1185,13 +1276,15 @@ private fun FullscreenOverlayControls(
             modifier = Modifier
                 .fillMaxWidth()
                 .clearAndSetSemantics {
-                    contentDescription = sliderDescription
+                    contentDescription = sliderTitle
+                    stateDescription = sliderStateText
                     progressBarRangeInfo = ProgressBarRangeInfo(shownPercent.toFloat(), 0f..100f, 99)
                     if (!live && duration > 0L) {
                         setProgress { requestedValue ->
                             val percent = requestedValue.coerceIn(0f, 100f).roundToInt()
                             val targetMs = duration * percent / 100L
                             vm.seekTo(targetMs)
+                            announceFullscreenPosition(targetMs)
                             true
                         }
                     }
@@ -1279,9 +1372,23 @@ private fun FullscreenOverlayControls(
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             },
+                            trailingIcon = if (isSelected) {
+                                {
+                                    Icon(
+                                        Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else null,
                             onClick = {
                                 speedExpanded = false
                                 vm.setSpeed(option)
+                            },
+                            modifier = Modifier.semantics {
+                                selected = isSelected
+                                role = Role.RadioButton
                             }
                         )
                     }
@@ -1315,6 +1422,7 @@ private fun FullscreenOverlayControls(
                         SmallIconButton(
                             icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                             description = if (state.isPlaying) str("pause") else str("play"),
+                            stateDescription = if (state.isPlaying) str("state_playing") else str("state_paused"),
                             onClick = { vm.togglePlayPause() }
                         )
                     }
@@ -1342,8 +1450,13 @@ private fun FullscreenOverlayControls(
                     )
                     SmallIconButton(
                         icon = if (fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
-                        description = str("fullscreen"),
+                        description = if (fullscreen) str("exit_fullscreen") else str("fullscreen"),
                         onClick = onToggleFullscreen
+                    )
+                    SmallIconButton(
+                        icon = AppIcons.MoreVert,
+                        description = str("more_options"),
+                        onClick = onMoreOptions
                     )
                 }
             }
@@ -1491,11 +1604,13 @@ private fun PlayerControlsPanel(
 
 @Composable
 private fun SeekRow(state: PlayerUiState, vm: PlayerViewModel) {
-    val view = LocalView.current
     val strings = LocalStrings.current
     val lang = strings.language
+    val autoAnnouncePosition = LocalAppSettings.current.accessibility.announcePosition
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
+    var seekAnnouncement by remember { mutableStateOf("") }
+    var seekAnnouncementNonce by remember { mutableLongStateOf(0L) }
     val duration = state.durationMs
     val live = duration <= 0L
     val currentFraction = if (live) {
@@ -1508,26 +1623,36 @@ private fun SeekRow(state: PlayerUiState, vm: PlayerViewModel) {
     val remainingMs = if (live) 0L else (duration - shownPositionMs).coerceAtLeast(0L)
     val shownPercent = (shownFraction * 100f).roundToInt().coerceIn(0, 100)
     val percentText = percentLabel(shownPercent)
-    val sliderDescription = if (live) {
+    val sliderTitle = if (live) {
         str("live_stream")
     } else {
-        str("seek_slider_desc", percentText)
+        str("seek_slider_title")
+    }
+    val sliderStateText = if (live) {
+        str("live_stream")
+    } else {
+        str(
+            "seek_slider_state",
+            TimeFormat.spokenDuration(shownPositionMs, lang),
+            TimeFormat.spokenDuration(duration, lang),
+            percentText
+        )
     }
 
     fun announceNewPosition(targetMs: Long) {
         if (duration <= 0L) return
         val clamped = targetMs.coerceIn(0L, duration)
         val rem = (duration - clamped).coerceAtLeast(0L)
-        view.announceForAccessibility(
-            strings.t(
-                "position_announcement",
-                TimeFormat.formatTime(clamped),
-                TimeFormat.formatTime(rem)
-            )
+        seekAnnouncement = strings.t(
+            "position_announcement",
+            TimeFormat.spokenDuration(clamped, lang),
+            TimeFormat.spokenDuration(rem, lang)
         )
+        seekAnnouncementNonce += 1L
     }
 
     Column(Modifier.fillMaxWidth()) {
+        AccessibilityLiveRegion(text = seekAnnouncement, nonce = seekAnnouncementNonce)
         Slider(
             value = shownFraction * 100f,
             onValueChange = { value ->
@@ -1538,7 +1663,9 @@ private fun SeekRow(state: PlayerUiState, vm: PlayerViewModel) {
                 if (dragging && duration > 0L) {
                     val targetMs = (duration * dragFraction).toLong()
                     vm.seekTo(targetMs)
-                    announceNewPosition(targetMs)
+                    if (!autoAnnouncePosition) {
+                        announceNewPosition(targetMs)
+                    }
                 }
                 dragging = false
             },
@@ -1547,7 +1674,8 @@ private fun SeekRow(state: PlayerUiState, vm: PlayerViewModel) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clearAndSetSemantics {
-                    contentDescription = sliderDescription
+                    contentDescription = sliderTitle
+                    stateDescription = sliderStateText
                     progressBarRangeInfo = ProgressBarRangeInfo(
                         shownPercent.toFloat(),
                         0f..100f,
@@ -1757,6 +1885,7 @@ private fun TransportControlsBar(
             PlaybackIconButton(
                 icon = if (state.isPlaying) AppIcons.Pause else AppIcons.PlayArrow,
                 description = playPauseLabel,
+                stateDescription = if (state.isPlaying) str("state_playing") else str("state_paused"),
                 onClick = { vm.togglePlayPause() },
                 primary = true
             )
